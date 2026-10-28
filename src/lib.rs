@@ -3,10 +3,22 @@ pub mod errors;
 
 pub(crate) mod socket_type;
 
-pub mod diagnostics {
+#[cfg(test)]
+pub(crate) mod diagnostics {
+    use std::{error::Error, sync::Once};
     use tracing::level_filters::LevelFilter;
 
-    pub fn init_logging() {
+    static INIT: Once = Once::new();
+
+    pub(crate) fn init_logging() {
+        INIT.call_once(|| {
+            if let Err(e) = logging() {
+                eprintln!("{e:#?}");
+            }
+        });
+    }
+
+    fn logging() -> Result<(), Box<dyn Error + Send + Sync>> {
         tracing_subscriber::FmtSubscriber::builder()
             .with_max_level(LevelFilter::DEBUG)
             .with_level(true)
@@ -14,6 +26,6 @@ pub mod diagnostics {
             .with_file(true)
             .with_thread_ids(true)
             .with_line_number(true)
-            .init();
+            .try_init()
     }
 }

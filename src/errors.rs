@@ -2,8 +2,8 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum ZmqError {
-    #[error(transparent)]
-    BindError(#[from] tokio::io::Error),
+    #[error("Unable to bind: {0:#?}")]
+    BindError(String),
 
     #[error("Unable to convert with reason: {0:#?}")]
     ConversionError(String),
