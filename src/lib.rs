@@ -1,8 +1,10 @@
 pub mod bind;
+pub mod connect;
 pub mod errors;
+pub mod socket_type;
 
 pub(crate) mod communication_types;
-pub(crate) mod socket_type;
+pub(crate) mod parse;
 
 #[cfg(test)]
 pub(crate) mod diagnostics {

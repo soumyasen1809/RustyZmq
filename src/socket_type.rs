@@ -1,7 +1,16 @@
-use std::{fmt::Debug, net::TcpListener, os::unix::net::UnixListener};
+use std::{
+    net::{TcpListener, TcpStream},
+    os::unix::net::{UnixListener, UnixStream},
+};
 
 #[derive(Debug)]
-pub(crate) enum ListenerType {
+pub enum ListenerType {
     UnixIpcListener(UnixListener),
     TcpListener(TcpListener),
+}
+
+#[derive(Debug)]
+pub enum StreamType {
+    UnixStream(UnixStream),
+    TcpStream(TcpStream),
 }

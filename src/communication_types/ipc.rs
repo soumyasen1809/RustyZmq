@@ -1,11 +1,11 @@
 use crate::{
-    communication_types::comm_trait::CommunicationTrait, errors::ZmqError,
-    socket_type::ListenerType,
+    communication_types::comm_trait::CommunicationTrait,
+    errors::ZmqError,
+    socket_type::{ListenerType, StreamType},
 };
 use std::{
     fmt::Debug,
-    fs::remove_file,
-    os::unix::net::{SocketAddr, UnixListener},
+    os::unix::net::{SocketAddr, UnixListener, UnixStream},
 };
 
 #[derive(Debug)]
@@ -19,18 +19,6 @@ impl Ipc {
             sock_address: SocketAddr::from_pathname(sock_address)
                 .map_err(|e| ZmqError::SocketTypeError(e.to_string()))?,
         })
-    }
-}
-
-impl Drop for Ipc {
-    fn drop(&mut self) {
-        // Clear the sock file that was created
-        if let Some(sock_file_path) = self.sock_address.as_pathname()
-            && let Some(p) = sock_file_path.to_str()
-            && let Err(e) = remove_file(p)
-        {
-            log::error!("Unable to remove sock file at {p:#?}; reason: {e:#?}");
-        }
     }
 }
 
@@ -50,5 +38,11 @@ impl CommunicationTrait for Ipc {
         let listener = UnixListener::bind_addr(&self.sock_address)
             .map_err(|e| ZmqError::BindError(e.to_string()))?;
         Ok(ListenerType::UnixIpcListener(listener))
+    }
+
+    fn connect(&self) -> Result<StreamType, ZmqError> {
+        let stream = UnixStream::connect_addr(&self.sock_address)
+            .map_err(|e| ZmqError::BindError(e.to_string()))?;
+        Ok(StreamType::UnixStream(stream))
     }
 }

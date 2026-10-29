@@ -1,8 +1,12 @@
 use crate::{
-    communication_types::comm_trait::CommunicationTrait, errors::ZmqError,
-    socket_type::ListenerType,
+    communication_types::comm_trait::CommunicationTrait,
+    errors::ZmqError,
+    socket_type::{ListenerType, StreamType},
 };
-use std::{fmt::Debug, net::TcpListener};
+use std::{
+    fmt::Debug,
+    net::{TcpListener, TcpStream},
+};
 
 #[derive(Debug)]
 pub(crate) struct Tcp {
@@ -24,5 +28,11 @@ impl CommunicationTrait for Tcp {
         let listener =
             TcpListener::bind(&self.address).map_err(|e| ZmqError::BindError(e.to_string()))?;
         Ok(ListenerType::TcpListener(listener))
+    }
+
+    fn connect(&self) -> Result<StreamType, ZmqError> {
+        let stream =
+            TcpStream::connect(&self.address).map_err(|e| ZmqError::ConnectError(e.to_string()))?;
+        Ok(StreamType::TcpStream(stream))
     }
 }
