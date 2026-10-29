@@ -1,6 +1,6 @@
 use crate::{
+    communication_types::{comm_trait::CommunicationTrait, ipc::Ipc, tcp::Tcp},
     errors::ZmqError,
-    socket_type::{CommunicationTrait, Ipc, Tcp},
 };
 
 /// Usage: `socket.bind("tcp://0.0.0.0:5555")`

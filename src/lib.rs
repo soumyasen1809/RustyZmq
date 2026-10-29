@@ -1,6 +1,7 @@
 pub mod bind;
 pub mod errors;
 
+pub(crate) mod communication_types;
 pub(crate) mod socket_type;
 
 #[cfg(test)]
