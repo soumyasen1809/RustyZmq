@@ -15,7 +15,7 @@ pub fn zmq_connect(address: &impl AsRef<str>) -> Result<StreamType, ZmqError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{bind::zmq_bind, diagnostics::init_logging, socket_type::ListenerType};
+    use crate::{bind::zmq_bind, diagnostics::init_logging};
 
     const TCP_ADDR: &str = "tcp://127.0.0.1:8080";
     const IPC_ADDR: &str = "ipc:///tmp/unix_stream_test.sock";
@@ -30,18 +30,8 @@ mod tests {
         // Client
         let _ = zmq_connect(&TCP_ADDR)?;
 
-        match listener_type {
-            ListenerType::TcpListener(tcp_list) => {
-                let (_tcp_stream, _sock_addr) = tcp_list
-                    .accept()
-                    .map_err(|e| ZmqError::AcceptError(e.to_string()))?;
-            }
-            _ => {
-                return Err(ZmqError::SocketTypeError(
-                    "Expected TCP Listener, found IPC".to_string(),
-                ));
-            }
-        }
+        let zmq_sock = listener_type.accept()?;
+        log::debug!("[ZMQ SOCKET] : {zmq_sock:#?}");
 
         Ok(())
     }
@@ -56,18 +46,8 @@ mod tests {
         // Client
         let _ = zmq_connect(&IPC_ADDR)?;
 
-        match listener_type {
-            ListenerType::UnixIpcListener(ipc_list) => {
-                let (_unix_stream, _sock_addr) = ipc_list
-                    .accept()
-                    .map_err(|e| ZmqError::AcceptError(e.to_string()))?;
-            }
-            _ => {
-                return Err(ZmqError::SocketTypeError(
-                    "Expected IPC Listener, found TCP".to_string(),
-                ));
-            }
-        }
+        let zmq_sock = listener_type.accept()?;
+        log::debug!("[ZMQ SOCKET] : {zmq_sock:#?}");
 
         Ok(())
     }

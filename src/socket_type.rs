@@ -1,16 +1,48 @@
-use std::{
-    net::{TcpListener, TcpStream},
-    os::unix::net::{UnixListener, UnixStream},
-};
+use crate::{errors::ZmqError, zmq_socket::ZmqSocket};
 
 #[derive(Debug)]
 pub enum ListenerType {
-    UnixIpcListener(UnixListener),
-    TcpListener(TcpListener),
+    UnixIpcListener(std::os::unix::net::UnixListener),
+    TcpListener(std::net::TcpListener),
 }
 
 #[derive(Debug)]
 pub enum StreamType {
-    UnixStream(UnixStream),
-    TcpStream(TcpStream),
+    UnixStream(std::os::unix::net::UnixStream),
+    TcpStream(std::net::TcpStream),
+}
+
+#[derive(Debug)]
+pub enum SocketAddrType {
+    UnixSockAddr(std::os::unix::net::SocketAddr),
+    TcpSockAddr(std::net::SocketAddr),
+}
+
+impl ListenerType {
+    pub fn accept(&self) -> Result<ZmqSocket, ZmqError> {
+        let (stream, socket_addr) = match self {
+            ListenerType::TcpListener(tcp_ln) => {
+                log::debug!("[ACCEPT]: listener type - TcpListener");
+                let (stream, socket_addr) = tcp_ln
+                    .accept()
+                    .map_err(|e| ZmqError::AcceptError(e.to_string()))?;
+                (
+                    StreamType::TcpStream(stream),
+                    SocketAddrType::TcpSockAddr(socket_addr),
+                )
+            }
+            ListenerType::UnixIpcListener(unix_ln) => {
+                log::debug!("[ACCEPT]: listener type - UnixListener");
+                let (stream, socket_addr) = unix_ln
+                    .accept()
+                    .map_err(|e| ZmqError::AcceptError(e.to_string()))?;
+                (
+                    StreamType::UnixStream(stream),
+                    SocketAddrType::UnixSockAddr(socket_addr),
+                )
+            }
+        };
+
+        Ok(ZmqSocket::new(stream, socket_addr))
+    }
 }

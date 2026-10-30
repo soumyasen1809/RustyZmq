@@ -2,6 +2,7 @@ pub mod bind;
 pub mod connect;
 pub mod errors;
 pub mod socket_type;
+pub mod zmq_socket;
 
 pub(crate) mod communication_types;
 pub(crate) mod parse;
