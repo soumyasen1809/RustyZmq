@@ -22,7 +22,7 @@ mod tests {
     use super::*;
     use crate::diagnostics::init_logging;
 
-    const TCP_ADDR: &str = "tcp://127.0.0.1:8082";
+    const TCP_ADDR: &str = "tcp://127.0.0.1:8080";
     const IPC_ADDR: &str = "ipc:///tmp/unix_parse_test.sock";
 
     #[test]
@@ -30,6 +30,8 @@ mod tests {
         init_logging();
         let parsed_addr = parse_address(&TCP_ADDR)?;
         log::debug!("parsed address {parsed_addr:#?}");
+
+        assert!(TCP_ADDR.contains(parsed_addr.address()?));
         Ok(())
     }
 
@@ -38,6 +40,8 @@ mod tests {
         init_logging();
         let parsed_addr = parse_address(&IPC_ADDR)?;
         log::debug!("parsed address {parsed_addr:#?}");
+
+        assert!(IPC_ADDR.contains(parsed_addr.address()?));
         Ok(())
     }
 }
