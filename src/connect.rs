@@ -1,6 +1,6 @@
-use crate::{errors::ZmqError, parse::parse_address, socket_type::StreamType};
+use crate::{errors::ZmqError, parse::parse_address, zmq_socket::ZmqSocket};
 
-pub fn zmq_connect(address: &impl AsRef<str>) -> Result<StreamType, ZmqError> {
+pub fn zmq_connect(address: &impl AsRef<str>) -> Result<ZmqSocket, ZmqError> {
     let comm_typ = parse_address(address)?;
     let stream = comm_typ.connect()?;
 

@@ -1,7 +1,8 @@
 use crate::{
     communication_types::comm_trait::CommunicationTrait,
     errors::ZmqError,
-    socket_type::{ListenerType, StreamType},
+    socket_type::{ListenerType, SocketAddrType, StreamType},
+    zmq_socket::ZmqSocket,
 };
 use std::{
     fmt::Debug,
@@ -37,12 +38,19 @@ impl CommunicationTrait for Ipc {
         // https://pranitha.dev/posts/rust-ipc-ping-pong/
         let listener = UnixListener::bind_addr(&self.sock_address)
             .map_err(|e| ZmqError::BindError(e.to_string()))?;
+
         Ok(ListenerType::UnixIpcListener(listener))
     }
 
-    fn connect(&self) -> Result<StreamType, ZmqError> {
+    fn connect(&self) -> Result<ZmqSocket, ZmqError> {
         let stream = UnixStream::connect_addr(&self.sock_address)
             .map_err(|e| ZmqError::BindError(e.to_string()))?;
-        Ok(StreamType::UnixStream(stream))
+        let addr = SocketAddr::from_pathname(self.address())
+            .map_err(|e| ZmqError::ConnectError(e.to_string()))?;
+
+        Ok(ZmqSocket::new(
+            StreamType::UnixStream(stream),
+            SocketAddrType::UnixSockAddr(addr),
+        ))
     }
 }

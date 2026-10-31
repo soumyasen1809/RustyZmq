@@ -1,13 +1,10 @@
-use crate::{
-    errors::ZmqError,
-    socket_type::{ListenerType, StreamType},
-};
+use crate::{errors::ZmqError, socket_type::ListenerType, zmq_socket::ZmqSocket};
 use std::fmt::Debug;
 
 pub(crate) trait CommunicationTrait {
     fn address(&self) -> &str;
     fn bind(&self) -> Result<ListenerType, ZmqError>;
-    fn connect(&self) -> Result<StreamType, ZmqError>;
+    fn connect(&self) -> Result<ZmqSocket, ZmqError>;
 }
 
 impl Debug for dyn CommunicationTrait {
