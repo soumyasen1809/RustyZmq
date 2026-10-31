@@ -37,7 +37,7 @@ fn connect_tcp_address() -> Result<(), ZmqError> {
 fn connect_ipc_address() -> Result<(), ZmqError> {
     init_logging();
 
-    let ipc_addr = test_ipc_address();
+    let (_dir, ipc_addr) = test_ipc_address()?;
     log::debug!("{ipc_addr:#?}");
 
     // Server

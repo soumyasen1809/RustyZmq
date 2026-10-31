@@ -49,7 +49,7 @@ fn send_receive_tcp() -> Result<(), ZmqError> {
 fn send_receive_ipc() -> Result<(), ZmqError> {
     init_logging();
 
-    let ipc_addr = test_ipc_address();
+    let (_dir, ipc_addr) = test_ipc_address()?;
     log::debug!("{ipc_addr:#?}");
 
     // Server

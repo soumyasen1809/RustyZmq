@@ -33,3 +33,20 @@ pub(crate) mod diagnostics {
             .try_init()
     }
 }
+
+#[cfg(test)]
+pub(crate) mod test_utils {
+    use crate::zmq_error::ZmqError;
+    use tempfile::TempDir;
+
+    const TEST_SOCK: &str = "_test.sock";
+
+    pub(crate) fn get_temp_path() -> Result<(TempDir, String), ZmqError> {
+        let temp_dir = TempDir::new().map_err(|e| ZmqError::TempDirError(e.to_string()))?;
+        let temp_path = temp_dir.path().join(TEST_SOCK);
+        let temp_path_str = temp_path.to_str().ok_or(ZmqError::ConversionError(
+            "Unable to convert temp path".to_string(),
+        ))?;
+        Ok((temp_dir, format!("ipc://{}", temp_path_str)))
+    }
+}
