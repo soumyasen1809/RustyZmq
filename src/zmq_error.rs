@@ -11,6 +11,9 @@ pub enum ZmqError {
     #[error("Unable to accept connection: {0:#?}")]
     AcceptError(String),
 
+    #[error("Unable to send message: {0:#?}")]
+    SendError(String),
+
     #[error("Unable to convert with reason: {0:#?}")]
     ConversionError(String),
 

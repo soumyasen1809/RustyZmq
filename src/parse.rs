@@ -1,6 +1,6 @@
 use crate::{
     communication_types::{comm_trait::CommunicationTrait, ipc::Ipc, tcp::Tcp},
-    errors::ZmqError,
+    zmq_error::ZmqError,
 };
 
 pub(crate) fn parse_address(

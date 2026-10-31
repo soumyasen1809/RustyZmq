@@ -1,7 +1,7 @@
-pub mod bind;
-pub mod connect;
-pub mod errors;
-pub mod socket_type;
+pub mod socket_types;
+pub mod zmq_bind;
+pub mod zmq_connect;
+pub mod zmq_error;
 pub mod zmq_socket;
 
 pub(crate) mod communication_types;

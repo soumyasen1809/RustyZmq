@@ -1,4 +1,4 @@
-use crate::{errors::ZmqError, socket_type::ListenerType, zmq_socket::ZmqSocket};
+use crate::{socket_types::listener::ListenerType, zmq_error::ZmqError, zmq_socket::ZmqSocket};
 use std::fmt::Debug;
 
 pub(crate) trait CommunicationTrait {

@@ -1,4 +1,9 @@
-use crate::socket_type::{SocketAddrType, StreamType};
+use std::io::Write;
+
+use crate::{
+    socket_types::{address::SocketAddrType, stream::StreamType},
+    zmq_error::ZmqError,
+};
 
 #[derive(Debug)]
 pub struct ZmqSocket {
@@ -20,5 +25,16 @@ impl ZmqSocket {
 
     pub fn socket_addr(&self) -> &SocketAddrType {
         &self.socket_addr
+    }
+
+    pub fn zmq_send(&mut self, data: &[u8]) -> Result<(), ZmqError> {
+        match &mut self.stream {
+            StreamType::TcpStream(tcp_st) => tcp_st
+                .write_all(data)
+                .map_err(|e| ZmqError::SendError(e.to_string())),
+            StreamType::UnixStream(unix_st) => unix_st
+                .write_all(data)
+                .map_err(|e| ZmqError::SendError(e.to_string())),
+        }
     }
 }

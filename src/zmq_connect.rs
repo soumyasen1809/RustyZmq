@@ -1,4 +1,4 @@
-use crate::{errors::ZmqError, parse::parse_address, zmq_socket::ZmqSocket};
+use crate::{parse::parse_address, zmq_error::ZmqError, zmq_socket::ZmqSocket};
 
 pub fn zmq_connect(address: &impl AsRef<str>) -> Result<ZmqSocket, ZmqError> {
     let comm_typ = parse_address(address)?;
@@ -15,7 +15,7 @@ pub fn zmq_connect(address: &impl AsRef<str>) -> Result<ZmqSocket, ZmqError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{bind::zmq_bind, diagnostics::init_logging};
+    use crate::{diagnostics::init_logging, zmq_bind::zmq_bind};
 
     const TCP_ADDR: &str = "tcp://127.0.0.1:8080";
     const IPC_ADDR: &str = "ipc:///tmp/unix_stream_test.sock";
@@ -32,7 +32,7 @@ mod tests {
         log::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
         assert!(TCP_ADDR.contains(&zmq_sock_client.socket_addr().address()?));
 
-        let zmq_sock_server = listener_type.accept()?;
+        let zmq_sock_server = listener_type.zmq_accept()?;
         log::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
         Ok(())
@@ -50,7 +50,7 @@ mod tests {
         log::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
         assert!(IPC_ADDR.contains(&zmq_sock_client.socket_addr().address()?));
 
-        let zmq_sock_server = listener_type.accept()?;
+        let zmq_sock_server = listener_type.zmq_accept()?;
         log::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
         Ok(())

@@ -1,4 +1,4 @@
-use crate::{errors::ZmqError, parse::parse_address, socket_type::ListenerType};
+use crate::{parse::parse_address, socket_types::listener::ListenerType, zmq_error::ZmqError};
 
 /// Usage: `socket.bind("tcp://0.0.0.0:5555")`
 /// or `ipc:///tmp/my-service.sock`
