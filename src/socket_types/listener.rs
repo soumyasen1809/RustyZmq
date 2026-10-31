@@ -37,4 +37,21 @@ impl ListenerType {
 
         Ok(ZmqSocket::new(stream, socket_addr))
     }
+
+    pub fn local_addr(&self) -> Result<String, ZmqError> {
+        match self {
+            ListenerType::TcpListener(tcp_ln) => {
+                let addr = tcp_ln
+                    .local_addr()
+                    .map_err(|e| ZmqError::SocketTypeError(e.to_string()))?;
+                Ok(addr.to_string())
+            }
+            ListenerType::UnixIpcListener(_) => {
+                log::error!("Local Address not possible for UnixIpcListener");
+                Err(ZmqError::SocketTypeError(
+                    "Local Address not possible for UnixIpcListener".to_string(),
+                ))
+            }
+        }
+    }
 }

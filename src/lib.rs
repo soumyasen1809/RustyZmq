@@ -36,9 +36,10 @@ pub(crate) mod diagnostics {
 
 #[cfg(test)]
 pub(crate) mod test_utils {
-    use crate::zmq_error::ZmqError;
+    use crate::{socket_types::listener::ListenerType, zmq_bind::zmq_bind, zmq_error::ZmqError};
     use tempfile::TempDir;
 
+    const TCP_ADDR: &str = "tcp://127.0.0.1:0";
     const TEST_SOCK: &str = "_test.sock";
 
     pub(crate) fn get_temp_path() -> Result<(TempDir, String), ZmqError> {
@@ -48,5 +49,15 @@ pub(crate) mod test_utils {
             "Unable to convert temp path".to_string(),
         ))?;
         Ok((temp_dir, format!("ipc://{}", temp_path_str)))
+    }
+
+    pub(crate) fn get_tcp_listener_with_local_address() -> Result<(ListenerType, String), ZmqError>
+    {
+        let listener = zmq_bind(&TCP_ADDR)?;
+        log::debug!("Listener: {listener:#?}");
+        let local_addr = listener.local_addr()?;
+
+        let client_addr = format!("tcp://{}", local_addr);
+        Ok((listener, client_addr))
     }
 }
