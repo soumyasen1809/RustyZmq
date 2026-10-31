@@ -22,8 +22,8 @@ mod tests {
     use super::*;
     use crate::diagnostics::init_logging;
 
-    const TCP_ADDR: &str = "tcp://127.0.0.1:8080";
-    const IPC_ADDR: &str = "ipc:///tmp/unix_stream_test.sock";
+    const TCP_ADDR: &str = "tcp://127.0.0.1:8082";
+    const IPC_ADDR: &str = "ipc:///tmp/unix_parse_test.sock";
 
     #[test]
     fn parse_tcp_address() -> Result<(), ZmqError> {
