@@ -1,3 +1,5 @@
+pub(crate) mod generator;
+
 pub(crate) mod diagnostics {
     use std::{error::Error, sync::Once};
     use tracing::level_filters::LevelFilter;

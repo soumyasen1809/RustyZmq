@@ -6,6 +6,7 @@ use crate::{
 };
 use std::{
     fmt::Debug,
+    fs,
     os::unix::net::{SocketAddr, UnixListener, UnixStream},
 };
 
@@ -24,13 +25,13 @@ impl Ipc {
 }
 
 impl CommunicationTrait for Ipc {
-    fn address(&self) -> &str {
+    fn address(&self) -> Result<&str, ZmqError> {
         if let Some(path) = self.sock_address.as_pathname()
             && let Some(p) = path.to_str()
         {
-            p
+            Ok(p)
         } else {
-            "No address found for IPC"
+            Err(ZmqError::BindError("No address found for IPC".to_string()))
         }
     }
 
@@ -42,10 +43,21 @@ impl CommunicationTrait for Ipc {
         Ok(ListenerType::UnixIpcListener(listener))
     }
 
+    /// Delete the sock file
+    fn unbind(&self) -> Result<(), ZmqError> {
+        if let Some(path) = SocketAddr::as_pathname(&self.sock_address) {
+            fs::remove_file(path).map_err(|e| ZmqError::BindError(e.to_string()))
+        } else {
+            Err(ZmqError::BindError(
+                "No sock file found for IPC to remove".to_string(),
+            ))
+        }
+    }
+
     fn connect(&self) -> Result<ZmqSocket, ZmqError> {
         let stream = UnixStream::connect_addr(&self.sock_address)
             .map_err(|e| ZmqError::BindError(e.to_string()))?;
-        let addr = SocketAddr::from_pathname(self.address())
+        let addr = SocketAddr::from_pathname(self.address()?)
             .map_err(|e| ZmqError::ConnectError(e.to_string()))?;
 
         Ok(ZmqSocket::new(

@@ -13,3 +13,8 @@ pub fn zmq_bind(address: &impl AsRef<str>) -> Result<ListenerType, ZmqError> {
 
     Ok(listener)
 }
+
+pub fn zmq_unbind(address: &impl AsRef<str>) -> Result<(), ZmqError> {
+    let comm_typ = parse_address(address)?;
+    comm_typ.unbind()
+}

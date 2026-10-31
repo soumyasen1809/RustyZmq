@@ -22,8 +22,8 @@ impl Tcp {
 }
 
 impl CommunicationTrait for Tcp {
-    fn address(&self) -> &str {
-        &self.address
+    fn address(&self) -> Result<&str, ZmqError> {
+        Ok(&self.address)
     }
 
     fn bind(&self) -> Result<ListenerType, ZmqError> {
@@ -33,10 +33,15 @@ impl CommunicationTrait for Tcp {
         Ok(ListenerType::TcpListener(listener))
     }
 
+    /// Nothing to cleanup for TCP
+    fn unbind(&self) -> Result<(), ZmqError> {
+        Ok(())
+    }
+
     fn connect(&self) -> Result<ZmqSocket, ZmqError> {
         let stream =
             TcpStream::connect(&self.address).map_err(|e| ZmqError::ConnectError(e.to_string()))?;
-        let addr = SocketAddr::from_str(self.address())
+        let addr = SocketAddr::from_str(self.address()?)
             .map_err(|e| ZmqError::ConnectError(e.to_string()))?;
 
         Ok(ZmqSocket::new(

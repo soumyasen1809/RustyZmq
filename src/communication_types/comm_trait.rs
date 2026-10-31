@@ -2,8 +2,9 @@ use crate::{socket_types::listener::ListenerType, zmq_error::ZmqError, zmq_socke
 use std::fmt::Debug;
 
 pub(crate) trait CommunicationTrait {
-    fn address(&self) -> &str;
+    fn address(&self) -> Result<&str, ZmqError>;
     fn bind(&self) -> Result<ListenerType, ZmqError>;
+    fn unbind(&self) -> Result<(), ZmqError>;
     fn connect(&self) -> Result<ZmqSocket, ZmqError>;
 }
 
