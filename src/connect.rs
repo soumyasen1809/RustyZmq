@@ -28,10 +28,12 @@ mod tests {
         let listener_type = zmq_bind(&TCP_ADDR)?;
 
         // Client
-        let _ = zmq_connect(&TCP_ADDR)?;
+        let zmq_sock_client = zmq_connect(&TCP_ADDR)?;
+        log::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
+        assert!(TCP_ADDR.contains(&zmq_sock_client.socket_addr().address()?));
 
-        let zmq_sock = listener_type.accept()?;
-        log::debug!("[ZMQ SOCKET] : {zmq_sock:#?}");
+        let zmq_sock_server = listener_type.accept()?;
+        log::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
         Ok(())
     }
@@ -44,10 +46,12 @@ mod tests {
         let listener_type = zmq_bind(&IPC_ADDR)?;
 
         // Client
-        let _ = zmq_connect(&IPC_ADDR)?;
+        let zmq_sock_client = zmq_connect(&IPC_ADDR)?;
+        log::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
+        assert!(IPC_ADDR.contains(&zmq_sock_client.socket_addr().address()?));
 
-        let zmq_sock = listener_type.accept()?;
-        log::debug!("[ZMQ SOCKET] : {zmq_sock:#?}");
+        let zmq_sock_server = listener_type.accept()?;
+        log::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
         Ok(())
     }
