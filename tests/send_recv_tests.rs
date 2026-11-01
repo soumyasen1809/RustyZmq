@@ -5,6 +5,7 @@ use crate::common::{
     generator::{test_ipc_address, test_tcp_address},
 };
 use rusty_zmq::{
+    operations::all_operations::{Pull, Push},
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
     zmq_error::ZmqError,
@@ -18,10 +19,10 @@ fn send_receive_tcp() -> Result<(), ZmqError> {
     log::debug!("{tcp_addr:#?}");
 
     // Server
-    let listener_type = zmq_bind(&tcp_addr)?;
+    let listener_type = zmq_bind::<Push>(&tcp_addr)?;
 
     // Client
-    let mut zmq_sock_client = zmq_connect(&tcp_addr)?;
+    let mut zmq_sock_client = zmq_connect::<Pull>(&tcp_addr)?;
     log::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(tcp_addr.contains(&zmq_sock_client.socket_addr().address()?));
 
@@ -40,7 +41,7 @@ fn send_receive_tcp() -> Result<(), ZmqError> {
     log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello");
 
-    zmq_unbind(&tcp_addr)?;
+    zmq_unbind::<Push>(&tcp_addr)?;
 
     Ok(())
 }
@@ -53,7 +54,7 @@ fn send_receive_ipc() -> Result<(), ZmqError> {
     log::debug!("{ipc_addr:#?}");
 
     // Server
-    let listener_type = zmq_bind(&ipc_addr)?;
+    let listener_type = zmq_bind::<Push>(&ipc_addr)?;
 
     // Client
     let mut zmq_sock_client = zmq_connect(&ipc_addr)?;
@@ -75,7 +76,7 @@ fn send_receive_ipc() -> Result<(), ZmqError> {
     log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello");
 
-    zmq_unbind(&ipc_addr)?;
+    zmq_unbind::<Push>(&ipc_addr)?;
 
     Ok(())
 }

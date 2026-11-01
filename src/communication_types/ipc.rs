@@ -24,7 +24,7 @@ impl Ipc {
     }
 }
 
-impl CommunicationTrait for Ipc {
+impl<Operation> CommunicationTrait<Operation> for Ipc {
     fn address(&self) -> Result<&str, ZmqError> {
         if let Some(path) = self.sock_address.as_pathname()
             && let Some(p) = path.to_str()
@@ -54,11 +54,12 @@ impl CommunicationTrait for Ipc {
         }
     }
 
-    fn connect(&self) -> Result<ZmqSocket, ZmqError> {
+    fn connect(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
         let stream = UnixStream::connect_addr(&self.sock_address)
             .map_err(|e| ZmqError::BindError(e.to_string()))?;
-        let addr = SocketAddr::from_pathname(self.address()?)
-            .map_err(|e| ZmqError::ConnectError(e.to_string()))?;
+        let addr =
+            SocketAddr::from_pathname(<Self as CommunicationTrait<Operation>>::address(self)?)
+                .map_err(|e| ZmqError::ConnectError(e.to_string()))?;
 
         Ok(ZmqSocket::new(
             StreamType::UnixStream(stream),

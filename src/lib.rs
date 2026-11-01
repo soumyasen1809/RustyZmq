@@ -1,11 +1,12 @@
+pub mod operations;
 pub mod socket_types;
 pub mod zmq_bind;
 pub mod zmq_connect;
 pub mod zmq_error;
-pub mod zmq_socket;
 
 pub(crate) mod communication_types;
 pub(crate) mod parse;
+pub(crate) mod zmq_socket;
 
 #[cfg(test)]
 pub(crate) mod diagnostics {
@@ -39,7 +40,7 @@ pub(crate) mod test_utils {
     use crate::{socket_types::listener::ListenerType, zmq_bind::zmq_bind, zmq_error::ZmqError};
     use tempfile::TempDir;
 
-    const TCP_ADDR: &str = "tcp://127.0.0.1:0";
+    const TCP_ADDR: &str = "tcp://127.0.0.1:0"; // Use port = 0 so that the OS chooses a free port
     const TEST_SOCK: &str = "_test.sock";
 
     pub(crate) fn get_temp_path() -> Result<(TempDir, String), ZmqError> {
@@ -51,11 +52,11 @@ pub(crate) mod test_utils {
         Ok((temp_dir, format!("ipc://{}", temp_path_str)))
     }
 
-    pub(crate) fn get_tcp_listener_with_local_address() -> Result<(ListenerType, String), ZmqError>
-    {
-        let listener = zmq_bind(&TCP_ADDR)?;
+    pub(crate) fn get_tcp_listener_with_local_address<Operation>()
+    -> Result<(ListenerType, String), ZmqError> {
+        let listener = zmq_bind::<Operation>(&TCP_ADDR)?;
         log::debug!("Listener: {listener:#?}");
-        let local_addr = listener.local_addr()?;
+        let local_addr = listener.local_addr()?; // Port 0 has been chosen - so use local_addr to get the actual port selected by the OS
 
         let client_addr = format!("tcp://{}", local_addr);
         Ok((listener, client_addr))

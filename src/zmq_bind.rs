@@ -2,8 +2,8 @@ use crate::{parse::parse_address, socket_types::listener::ListenerType, zmq_erro
 
 /// Usage: `socket.bind("tcp://0.0.0.0:5555")`
 /// or `ipc:///tmp/my-service.sock`
-pub fn zmq_bind(address: &impl AsRef<str>) -> Result<ListenerType, ZmqError> {
-    let comm_typ = parse_address(address)?;
+pub fn zmq_bind<Operation>(address: &impl AsRef<str>) -> Result<ListenerType, ZmqError> {
+    let comm_typ = parse_address::<Operation>(address)?;
     let listener = comm_typ.bind()?;
 
     log::debug!(
@@ -14,7 +14,7 @@ pub fn zmq_bind(address: &impl AsRef<str>) -> Result<ListenerType, ZmqError> {
     Ok(listener)
 }
 
-pub fn zmq_unbind(address: &impl AsRef<str>) -> Result<(), ZmqError> {
-    let comm_typ = parse_address(address)?;
+pub fn zmq_unbind<Operation>(address: &impl AsRef<str>) -> Result<(), ZmqError> {
+    let comm_typ = parse_address::<Operation>(address)?;
     comm_typ.unbind()
 }

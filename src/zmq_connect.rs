@@ -1,6 +1,9 @@
 use crate::{parse::parse_address, zmq_error::ZmqError, zmq_socket::ZmqSocket};
 
-pub fn zmq_connect(address: &impl AsRef<str>) -> Result<ZmqSocket, ZmqError> {
+pub fn zmq_connect<Operation>(address: &impl AsRef<str>) -> Result<ZmqSocket<Operation>, ZmqError>
+where
+    Operation: std::fmt::Debug,
+{
     let comm_typ = parse_address(address)?;
     let stream = comm_typ.connect()?;
 
@@ -17,6 +20,7 @@ mod tests {
     use super::*;
     use crate::{
         diagnostics::init_logging,
+        operations::all_operations::{Pull, Push},
         test_utils::{get_tcp_listener_with_local_address, get_temp_path},
         zmq_bind::zmq_bind,
     };
@@ -25,12 +29,12 @@ mod tests {
     fn connect_tcp_address() -> Result<(), ZmqError> {
         init_logging();
 
-        let (listener, addr) = get_tcp_listener_with_local_address()?;
-        let client_sock = zmq_connect(&addr)?;
+        let (listener, addr) = get_tcp_listener_with_local_address::<Push>()?;
+        let client_sock = zmq_connect::<Pull>(&addr)?;
         log::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
 
-        let server_sock = listener.zmq_accept()?;
+        let server_sock = listener.zmq_accept::<Push>()?;
         log::debug!("Server Socket: {server_sock:#?}");
 
         Ok(())
@@ -42,14 +46,14 @@ mod tests {
 
         let (_temp_dir, temp_path) = get_temp_path()?;
 
-        let listener = zmq_bind(&temp_path)?;
+        let listener = zmq_bind::<Push>(&temp_path)?;
         log::debug!("Listener: {listener:#?}");
 
-        let client_sock = zmq_connect(&temp_path)?;
+        let client_sock = zmq_connect::<Pull>(&temp_path)?;
         log::debug!("Client Socket: {client_sock:#?}");
         assert!(temp_path.contains(&client_sock.socket_addr().address()?));
 
-        let server_sock = listener.zmq_accept()?;
+        let server_sock = listener.zmq_accept::<Push>()?;
         log::debug!("Server Socket: {server_sock:#?}");
 
         Ok(())

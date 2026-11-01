@@ -11,7 +11,7 @@ pub enum ListenerType {
 }
 
 impl ListenerType {
-    pub fn zmq_accept(&self) -> Result<ZmqSocket, ZmqError> {
+    pub fn zmq_accept<Operation>(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
         let (stream, socket_addr) = match self {
             ListenerType::TcpListener(tcp_ln) => {
                 log::debug!("[ACCEPT]: listener type - TcpListener");
