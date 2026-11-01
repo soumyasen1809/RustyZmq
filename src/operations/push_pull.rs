@@ -5,7 +5,7 @@ use crate::{
 };
 use std::collections::VecDeque;
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct ZmqPushSocket {
     message_queue: VecDeque<Vec<u8>>,
     clients: Vec<ZmqSocket<Push>>,
@@ -20,9 +20,7 @@ pub struct ZmqPullSocket {
 impl ZmqPushSocket {
     pub fn new() -> Self {
         Self {
-            message_queue: VecDeque::new(),
-            clients: Vec::new(),
-            next_client_id: 0,
+            ..Default::default()
         }
     }
 
@@ -32,6 +30,10 @@ impl ZmqPushSocket {
 
     pub(crate) fn pop_msg(&mut self) -> Option<Vec<u8>> {
         self.message_queue.pop_front()
+    }
+
+    pub fn add_client(&mut self, client: ZmqSocket<Push>) {
+        self.clients.push(client)
     }
 
     pub fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
