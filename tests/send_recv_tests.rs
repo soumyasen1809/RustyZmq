@@ -5,7 +5,10 @@ use crate::common::{
     generator::{test_ipc_address, test_tcp_address},
 };
 use rusty_zmq::{
-    operations::all_operations::{Pull, Push},
+    operations::{
+        all_operations::{PointReceive, PointSend},
+        point_send_receive::{ZmqPointReceiverSocket, ZmqPointSenderSocket},
+    },
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
     zmq_error::ZmqError,
@@ -19,29 +22,31 @@ fn send_receive_tcp() -> Result<(), ZmqError> {
     log::debug!("{tcp_addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<Push>(&tcp_addr)?;
+    let listener_type = zmq_bind::<PointSend>(&tcp_addr)?;
 
     // Client
-    let mut zmq_sock_client = zmq_connect::<Pull>(&tcp_addr)?;
+    let zmq_sock_client = zmq_connect::<PointReceive>(&tcp_addr)?;
     log::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(tcp_addr.contains(&zmq_sock_client.socket_addr().address()?));
+    let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
 
-    let mut zmq_sock_server = listener_type.zmq_accept()?;
+    let zmq_sock_server = listener_type.zmq_accept::<PointSend>()?;
     log::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
+    let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
     // Server send message
     let send_msg_buf = "Hello";
-    zmq_sock_server.zmq_send(send_msg_buf.as_bytes())?;
+    point_server_sock.zmq_send(send_msg_buf.as_bytes())?;
 
     // Client receive message
     let mut recv_msg_buf = [0_u8; 1024];
-    let bytes_written = zmq_sock_client.zmq_receive(&mut recv_msg_buf)?;
+    let bytes_written = point_client_sock.zmq_receive(&mut recv_msg_buf)?;
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
     log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello");
 
-    zmq_unbind::<Push>(&tcp_addr)?;
+    zmq_unbind::<PointSend>(&tcp_addr)?;
 
     Ok(())
 }
@@ -54,29 +59,31 @@ fn send_receive_ipc() -> Result<(), ZmqError> {
     log::debug!("{ipc_addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<Push>(&ipc_addr)?;
+    let listener_type = zmq_bind::<PointSend>(&ipc_addr)?;
 
     // Client
-    let mut zmq_sock_client = zmq_connect(&ipc_addr)?;
+    let zmq_sock_client = zmq_connect::<PointReceive>(&ipc_addr)?;
     log::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(ipc_addr.contains(&zmq_sock_client.socket_addr().address()?));
+    let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
 
-    let mut zmq_sock_server = listener_type.zmq_accept()?;
+    let zmq_sock_server = listener_type.zmq_accept::<PointSend>()?;
     log::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
+    let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
     // Server send message
     let send_msg_buf = "Hello";
-    zmq_sock_server.zmq_send(send_msg_buf.as_bytes())?;
+    point_server_sock.zmq_send(send_msg_buf.as_bytes())?;
 
     // Client receive message
     let mut recv_msg_buf = [0_u8; 1024];
-    let bytes_written = zmq_sock_client.zmq_receive(&mut recv_msg_buf)?;
+    let bytes_written = point_client_sock.zmq_receive(&mut recv_msg_buf)?;
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
     log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello");
 
-    zmq_unbind::<Push>(&ipc_addr)?;
+    zmq_unbind::<PointSend>(&ipc_addr)?;
 
     Ok(())
 }
