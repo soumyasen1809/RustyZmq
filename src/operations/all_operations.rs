@@ -44,14 +44,20 @@ impl ZmqSocket<Pull> {
 }
 
 impl ZmqSocket<Pub> {
-    pub(crate) fn zmq_publish(&mut self) -> Result<(), ZmqError> {
-        Ok(())
+    pub(crate) fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
+        zmq_send(&mut self.stream_mut(), buf)
+    }
+    pub(crate) fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
+        zmq_receive(&mut self.stream_mut(), buf)
     }
 }
 
 impl ZmqSocket<Sub> {
-    pub(crate) fn zmq_subscribe(&mut self) -> Result<(), ZmqError> {
-        Ok(())
+    pub(crate) fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
+        zmq_send(&mut self.stream_mut(), buf)
+    }
+    pub(crate) fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
+        zmq_receive(&mut self.stream_mut(), buf)
     }
 }
 

@@ -16,7 +16,7 @@ pub(crate) mod diagnostics {
 
     fn logging() -> Result<(), Box<dyn Error + Send + Sync>> {
         tracing_subscriber::FmtSubscriber::builder()
-            .with_max_level(LevelFilter::INFO)
+            .with_max_level(LevelFilter::DEBUG)
             .with_level(true)
             .with_test_writer()
             .with_file(true)
