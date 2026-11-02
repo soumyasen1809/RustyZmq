@@ -1,3 +1,6 @@
+//! PUSH does a round-robin amongst all its connected PULL sockets.
+//! The PUSH - PULL pair is a point to point link of equal peers.
+
 use crate::{
     operations::all_operations::{Pull, Push},
     zmq_error::ZmqError,
