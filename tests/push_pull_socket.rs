@@ -29,6 +29,13 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     let zmq_sock_client1 = zmq_connect::<Pull>(&tcp_addr)?;
     let mut pull_sock1 = ZmqPullSocket::new(zmq_sock_client1);
 
+    // Network connection establishment is point-to-point.
+    // Every time a client calls `zmq_connect::<Pull>`,
+    // it initiates a distinct TCP/ Unix domain socket connection.
+    // Under the hood, `listener_type.zmq_accept()` invokes the system's `accept()` call,
+    // which blocks for and returns one specific incoming client stream.
+    // A single `accept()` call only establishes one connection handle.
+    // Hence, `listener_type.zmq_accept()` needs to be done after each `zmq_connect`
     let zmq_sock_server = listener_type.zmq_accept()?;
     push_sock.add_client(zmq_sock_server);
 
