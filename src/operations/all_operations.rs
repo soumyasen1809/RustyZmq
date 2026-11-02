@@ -21,43 +21,43 @@ pub struct Sub;
 
 impl ZmqSocket<PointSend> {
     pub(crate) fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        zmq_send(&mut self.stream_mut(), buf)
+        zmq_send(self.stream_mut(), buf)
     }
 }
 
 impl ZmqSocket<PointReceive> {
     pub(crate) fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        zmq_receive(&mut self.stream_mut(), buf)
+        zmq_receive(self.stream_mut(), buf)
     }
 }
 
 impl ZmqSocket<Push> {
     pub(crate) fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        zmq_send(&mut self.stream_mut(), buf)
+        zmq_send(self.stream_mut(), buf)
     }
 }
 
 impl ZmqSocket<Pull> {
     pub(crate) fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        zmq_receive(&mut self.stream_mut(), buf)
+        zmq_receive(self.stream_mut(), buf)
     }
 }
 
 impl ZmqSocket<Pub> {
     pub(crate) fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        zmq_send(&mut self.stream_mut(), buf)
+        zmq_send(self.stream_mut(), buf)
     }
     pub(crate) fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        zmq_receive(&mut self.stream_mut(), buf)
+        zmq_receive(self.stream_mut(), buf)
     }
 }
 
 impl ZmqSocket<Sub> {
     pub(crate) fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        zmq_send(&mut self.stream_mut(), buf)
+        zmq_send(self.stream_mut(), buf)
     }
     pub(crate) fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        zmq_receive(&mut self.stream_mut(), buf)
+        zmq_receive(self.stream_mut(), buf)
     }
 }
 
