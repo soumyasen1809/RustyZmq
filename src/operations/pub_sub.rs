@@ -13,7 +13,7 @@ type Message = String;
 
 #[derive(Debug, Default)]
 pub struct ZmqPublisherSocket {
-    publishers: HashMap<Message, Vec<ZmqSocket<Pub>>>,
+    subscribers: HashMap<Message, Vec<ZmqSocket<Pub>>>,
 }
 
 impl ZmqPublisherSocket {
@@ -23,9 +23,9 @@ impl ZmqPublisherSocket {
         }
     }
 
-    pub fn add_publisher(&mut self, mut publisher: ZmqSocket<Pub>) -> Result<(), ZmqError> {
+    pub fn add_subscriber(&mut self, mut subscriber: ZmqSocket<Pub>) -> Result<(), ZmqError> {
         let mut buf = [0u8; 1024];
-        let topic_bytes = publisher.zmq_receive(&mut buf)?;
+        let topic_bytes = subscriber.zmq_receive(&mut buf)?;
         if topic_bytes < 4 {
             return Err(ZmqError::ReceiveError(
                 "Incomplete subscribe topic received".to_string(),
@@ -40,13 +40,13 @@ impl ZmqPublisherSocket {
         let topic = String::from_utf8_lossy(&buf[4..topic_end]).to_string();
         log::debug!("[ZMQ PUBLISH]: add subscriber topic: {topic:#?}");
 
-        self.publishers.entry(topic).or_default().push(publisher);
+        self.subscribers.entry(topic).or_default().push(subscriber);
 
         Ok(())
     }
 
     pub fn zmq_publish(&mut self, topic: &str, buf: &[u8]) -> Result<(), ZmqError> {
-        if let Some(publishers) = self.publishers.get_mut(topic) {
+        if let Some(subscribers) = self.subscribers.get_mut(topic) {
             let mut data: Vec<u8> = Vec::new();
             data.extend_from_slice(
                 &(u32::try_from(topic.len())
@@ -57,7 +57,7 @@ impl ZmqPublisherSocket {
             data.extend_from_slice(buf);
             log::debug!("[ZMQ PUBLISH]: sending data: {data:#?}");
 
-            return publishers.iter_mut().try_for_each(|p| p.zmq_send(&data));
+            return subscribers.iter_mut().try_for_each(|p| p.zmq_send(&data));
         }
 
         Ok(())

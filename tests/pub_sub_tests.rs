@@ -31,7 +31,7 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     pull_sock1.subscribe_topic("TOPIC1")?;
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_publisher(zmq_sock_server)?;
+    push_sock.add_subscriber(zmq_sock_server)?;
 
     // Client - 2
     let zmq_sock_client2 = zmq_connect::<Sub>(&tcp_addr)?;
@@ -39,7 +39,7 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     pull_sock2.subscribe_topic("TOPIC2")?;
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_publisher(zmq_sock_server)?;
+    push_sock.add_subscriber(zmq_sock_server)?;
 
     // Client - 3
     let zmq_sock_client3 = zmq_connect::<Sub>(&tcp_addr)?;
@@ -47,7 +47,7 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     pull_sock3.subscribe_topic("TOPIC3")?; // TODO: Comment this line so that pull_sock3 does not subscribe to anything
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_publisher(zmq_sock_server)?;
+    push_sock.add_subscriber(zmq_sock_server)?;
 
     // Server publish message
     let send_msg_buf = "Hello1";
@@ -112,7 +112,7 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     pull_sock1.subscribe_topic("TOPIC1")?;
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_publisher(zmq_sock_server)?;
+    push_sock.add_subscriber(zmq_sock_server)?;
 
     // Client - 2
     let zmq_sock_client2 = zmq_connect::<Sub>(&ipc_addr)?;
@@ -120,7 +120,7 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     pull_sock2.subscribe_topic("TOPIC2")?;
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_publisher(zmq_sock_server)?;
+    push_sock.add_subscriber(zmq_sock_server)?;
 
     // Client - 3
     let zmq_sock_client3 = zmq_connect::<Sub>(&ipc_addr)?;
@@ -128,7 +128,7 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     pull_sock3.subscribe_topic("TOPIC3")?; // TODO: Comment this line so that pull_sock3 does not subscribe to anything
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_publisher(zmq_sock_server)?;
+    push_sock.add_subscriber(zmq_sock_server)?;
 
     // Server publish message
     let send_msg_buf = "Hello1";
