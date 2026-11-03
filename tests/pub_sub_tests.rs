@@ -47,7 +47,7 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     pull_sock3.subscribe_topic("TOPIC3")?; // TODO: Comment this line so that pull_sock3 does not subscribe to anything
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_subscriber(zmq_sock_server)?;
+    let subscriber_id = push_sock.add_subscriber(zmq_sock_server)?;
 
     // Server publish message
     let send_msg_buf = "Hello1";
@@ -81,6 +81,7 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     let send_msg_buf = "Hello3";
     let topic = "TOPIC3";
     push_sock.zmq_publish(topic, send_msg_buf.as_bytes())?;
+
     // Client - 3 subscribe message
     let mut recv_msg_buf = [0_u8; 1024];
     let msg_buf = pull_sock3.zmq_subscribe(&mut recv_msg_buf)?;
@@ -89,6 +90,15 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
         "Subscribed msg not received".to_string(),
     ))?;
     assert_eq!(msg_buf, "Hello3".as_bytes());
+
+    // Unsubscribe and remove Client 3
+    pull_sock3.unsubscribe_topic()?;
+    push_sock.remove_subscriber(subscriber_id)?;
+
+    let mut recv_msg_buf = [0_u8; 1024];
+    let msg_buf = pull_sock3.zmq_subscribe(&mut recv_msg_buf)?;
+    log::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
+    assert_eq!(msg_buf, None);
 
     zmq_unbind::<Pub>(&tcp_addr)?;
 
@@ -128,7 +138,7 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     pull_sock3.subscribe_topic("TOPIC3")?; // TODO: Comment this line so that pull_sock3 does not subscribe to anything
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_subscriber(zmq_sock_server)?;
+    let subscriber_id = push_sock.add_subscriber(zmq_sock_server)?;
 
     // Server publish message
     let send_msg_buf = "Hello1";
@@ -162,6 +172,7 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     let send_msg_buf = "Hello3";
     let topic = "TOPIC3";
     push_sock.zmq_publish(topic, send_msg_buf.as_bytes())?;
+
     // Client - 3 subscribe message
     let mut recv_msg_buf = [0_u8; 1024];
     let msg_buf = pull_sock3.zmq_subscribe(&mut recv_msg_buf)?;
@@ -170,6 +181,15 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
         "Subscribed msg not received".to_string(),
     ))?;
     assert_eq!(msg_buf, "Hello3".as_bytes());
+
+    // Unsubscribe and remove Client 3
+    pull_sock3.unsubscribe_topic()?;
+    push_sock.remove_subscriber(subscriber_id)?;
+
+    let mut recv_msg_buf = [0_u8; 1024];
+    let msg_buf = pull_sock3.zmq_subscribe(&mut recv_msg_buf)?;
+    log::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
+    assert_eq!(msg_buf, None);
 
     zmq_unbind::<Pub>(&ipc_addr)?;
 
