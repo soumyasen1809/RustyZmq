@@ -17,7 +17,6 @@ type SubscriberId = usize;
 #[derive(Debug, Default)]
 pub struct ZmqPublisherSocket {
     subscribers: HashMap<Message, Vec<(SubscriberId, ZmqSocket<Pub>)>>,
-    subscriber_counter: usize,
 }
 
 impl ZmqPublisherSocket {
@@ -38,7 +37,7 @@ impl ZmqPublisherSocket {
             .or_default()
             .push((subscriber_id, subscriber));
 
-        Ok(self.subscriber_counter)
+        Ok(subscriber_id)
     }
 
     pub fn remove_subscriber(&mut self, subscriber_id: SubscriberId) -> Result<(), ZmqError> {
@@ -49,9 +48,7 @@ impl ZmqPublisherSocket {
                     v.remove(index);
                 }
                 Ok(())
-            })?;
-
-        Ok(())
+            })
     }
 
     pub fn zmq_publish(&mut self, topic: &str, buf: &[u8]) -> Result<(), ZmqError> {
