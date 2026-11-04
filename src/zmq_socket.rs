@@ -31,8 +31,8 @@ mod tests {
     use crate::{
         diagnostics::init_logging,
         operations::{
-            all_operations::{PointReceive, PointSend},
             point_send_receive::{ZmqPointReceiverSocket, ZmqPointSenderSocket},
+            zmq_operations::{PointReceive, PointSend},
         },
         test_utils::{get_tcp_listener_with_local_address, get_temp_path},
         zmq_bind::zmq_bind,

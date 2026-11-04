@@ -2,7 +2,7 @@
 //! The PUSH - PULL pair is a point to point link of equal peers.
 
 use crate::{
-    operations::all_operations::{Pull, Push},
+    operations::zmq_operations::{Pull, Push},
     zmq_error::ZmqError,
     zmq_socket::ZmqSocket,
 };

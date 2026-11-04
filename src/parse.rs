@@ -22,7 +22,7 @@ mod tests {
     use super::*;
     use crate::{
         diagnostics::init_logging,
-        operations::all_operations::{Pull, Push},
+        operations::zmq_operations::{Pull, Push},
     };
 
     const TCP_ADDR: &str = "tcp://127.0.0.1:8080";

@@ -1,5 +1,5 @@
 use crate::{
-    operations::all_operations::{PointReceive, PointSend},
+    operations::zmq_operations::{PointReceive, PointSend},
     zmq_error::ZmqError,
     zmq_socket::ZmqSocket,
 };

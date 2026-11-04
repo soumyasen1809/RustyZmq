@@ -3,7 +3,7 @@
 //! The PUBlish sink sends out data which can be received by one or more SUBscribers.
 
 use crate::{
-    operations::all_operations::{Pub, Sub},
+    operations::zmq_operations::{Pub, Sub},
     zmq_error::ZmqError,
     zmq_socket::ZmqSocket,
 };

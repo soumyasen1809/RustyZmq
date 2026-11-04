@@ -6,7 +6,7 @@ use crate::common::{
 };
 use rusty_zmq::{
     operations::{
-        all_operations::{Pull, Push},
+        zmq_operations::{Pull, Push},
         push_pull::{ZmqPullSocket, ZmqPushSocket},
     },
     zmq_bind::{zmq_bind, zmq_unbind},

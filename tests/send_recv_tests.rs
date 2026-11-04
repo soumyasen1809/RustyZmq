@@ -6,7 +6,7 @@ use crate::common::{
 };
 use rusty_zmq::{
     operations::{
-        all_operations::{PointReceive, PointSend},
+        zmq_operations::{PointReceive, PointSend},
         point_send_receive::{ZmqPointReceiverSocket, ZmqPointSenderSocket},
     },
     zmq_bind::{zmq_bind, zmq_unbind},

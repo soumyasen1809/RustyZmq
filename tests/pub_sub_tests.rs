@@ -6,7 +6,7 @@ use crate::common::{
 };
 use rusty_zmq::{
     operations::{
-        all_operations::{Pub, Sub},
+        zmq_operations::{Pub, Sub},
         pub_sub::{ZmqPublisherSocket, ZmqSubscriberSocket},
     },
     zmq_bind::{zmq_bind, zmq_unbind},

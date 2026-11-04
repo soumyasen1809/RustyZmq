@@ -5,7 +5,7 @@ use crate::common::{
     generator::{test_ipc_address, test_tcp_address},
 };
 use rusty_zmq::{
-    operations::all_operations::{Pull, Push},
+    operations::zmq_operations::{Pull, Push},
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
     zmq_error::ZmqError,
