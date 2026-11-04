@@ -12,7 +12,9 @@ use std::{collections::HashMap, sync::atomic::AtomicUsize};
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 type Message = String;
-type SubscriberId = usize;
+
+#[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SubscriberId(usize);
 
 #[derive(Debug, Default)]
 pub struct ZmqPublisherSocket {
@@ -31,11 +33,12 @@ impl ZmqPublisherSocket {
         mut subscriber: ZmqSocket<Pub>,
     ) -> Result<SubscriberId, ZmqError> {
         let topic = self.get_topic(&mut subscriber)?;
-        let subscriber_id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let subscriber_id = SubscriberId(id);
         self.subscribers
             .entry(topic)
             .or_default()
-            .push((subscriber_id, subscriber));
+            .push((subscriber_id.clone(), subscriber));
 
         Ok(subscriber_id)
     }
@@ -44,7 +47,7 @@ impl ZmqPublisherSocket {
         self.subscribers
             .iter_mut()
             .try_for_each(|(_, v)| -> Result<(), ZmqError> {
-                if let Some(index) = v.iter_mut().position(|&mut (id, _)| id == subscriber_id) {
+                if let Some(index) = v.iter_mut().position(|(id, _)| id.clone() == subscriber_id) {
                     v.remove(index);
                 }
                 Ok(())
@@ -107,31 +110,33 @@ impl ZmqSubscriberSocket {
     }
 
     pub fn zmq_subscribe(&mut self, buf: &mut [u8]) -> Result<Option<Vec<u8>>, ZmqError> {
-        let Some(subscribed_topic) = self.subscribed_topic.as_ref() else {
+        if self.subscribed_topic.as_ref().is_none() {
             return Ok(None);
         };
 
         let received_data_bytes = self.client.zmq_receive(buf)?;
+        if received_data_bytes < 4 {
+            return Err(ZmqError::ReceiveError(
+                "Incomplete subscribe header received".to_string(),
+            ));
+        }
         let topic_len: usize = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]])
             .try_into()
             .map_err(|e: std::num::TryFromIntError| ZmqError::ConversionError(e.to_string()))?;
         log::debug!("[ZMQ SUBSCRIBE]: topic len: {topic_len:#?}");
 
         let topic_end = 4 + topic_len;
-        let topic = String::from_utf8_lossy(&buf[4..topic_end]).to_string();
-        log::debug!("[ZMQ SUBSCRIBE]: topic: {topic:#?}");
         if received_data_bytes < topic_end {
             return Err(ZmqError::ReceiveError(
                 "Incomplete subscribe payload received".to_string(),
             ));
         }
-        if &topic == subscribed_topic {
-            let data = buf[topic_end..received_data_bytes].to_vec();
-            log::debug!("[ZMQ SUBSCRIBE]: data: {data:#?}");
-            return Ok(Some(data));
-        }
+        let topic = String::from_utf8_lossy(&buf[4..topic_end]).to_string();
+        log::debug!("[ZMQ SUBSCRIBE]: topic: {topic:#?}");
 
-        Ok(None)
+        let data = buf[topic_end..received_data_bytes].to_vec();
+        log::debug!("[ZMQ SUBSCRIBE]: data: {data:#?}");
+        Ok(Some(data))
     }
 
     pub fn subscribe_topic(&mut self, topic: &str) -> Result<(), ZmqError> {
