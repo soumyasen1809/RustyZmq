@@ -19,6 +19,12 @@ pub struct Pub;
 #[derive(Debug)]
 pub struct Sub;
 
+#[derive(Debug)]
+pub struct Req;
+
+#[derive(Debug)]
+pub struct Resp;
+
 impl ZmqSocket<PointSend> {
     pub(crate) fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
         zmq_send(self.stream_mut(), buf)
@@ -53,6 +59,24 @@ impl ZmqSocket<Pub> {
 }
 
 impl ZmqSocket<Sub> {
+    pub(crate) fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
+        zmq_send(self.stream_mut(), buf)
+    }
+    pub(crate) fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
+        zmq_receive(self.stream_mut(), buf)
+    }
+}
+
+impl ZmqSocket<Req> {
+    pub(crate) fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
+        zmq_send(self.stream_mut(), buf)
+    }
+    pub(crate) fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
+        zmq_receive(self.stream_mut(), buf)
+    }
+}
+
+impl ZmqSocket<Resp> {
     pub(crate) fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
         zmq_send(self.stream_mut(), buf)
     }
