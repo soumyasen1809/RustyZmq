@@ -7,56 +7,95 @@ use crate::{
 #[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 enum RequestState {
     #[default]
-    Sent,
+    Ready,
     PendingReply,
 }
 
 #[derive(Debug)]
 pub struct ZmqRequestSocket {
     client: ZmqSocket<Req>,
-    is_reply_sent: RequestState,
+    req_state: RequestState,
+}
+
+#[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum ResponseState {
+    #[default]
+    ReadyToReceive,
+    PendingToSendResponse,
 }
 
 #[derive(Debug)]
 pub struct ZmqResponseSocket {
     client: ZmqSocket<Resp>,
+    resp_state: ResponseState,
 }
 
 impl ZmqRequestSocket {
     pub fn new(client: ZmqSocket<Req>) -> Self {
         Self {
             client,
-            is_reply_sent: Default::default(),
+            req_state: Default::default(),
         }
     }
 
     pub fn zmq_request(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        if self.is_reply_sent == RequestState::Sent {
-            self.client.zmq_send(buf)?;
-            self.is_reply_sent = RequestState::PendingReply;
-
-            let buf_len = buf.len();
-            let mut recv_buf = [0_u8; 8];
-            self.client.zmq_receive(&mut recv_buf)?;
-            let recv_len = usize::from_be_bytes(recv_buf);
-            log::debug!("Received message length: {recv_len:#?}; expected buf_len: {buf_len:#?}");
-            self.is_reply_sent = RequestState::Sent;
+        if self.req_state != RequestState::Ready {
+            return Err(ZmqError::ResponseError(
+                "Request State is NOT ready".to_string(),
+            ));
         }
 
+        self.client.zmq_send(buf)?;
+        self.req_state = RequestState::PendingReply;
+
         Ok(())
+    }
+
+    pub fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
+        if self.req_state != RequestState::PendingReply {
+            return Err(ZmqError::ResponseError(
+                "Request State is NOT waiting for a response".to_string(),
+            ));
+        }
+
+        let received_byte_len = self.client.zmq_receive(buf)?;
+        self.req_state = RequestState::Ready;
+
+        Ok(received_byte_len)
     }
 }
 
 impl ZmqResponseSocket {
     pub fn new(client: ZmqSocket<Resp>) -> Self {
-        Self { client }
+        Self {
+            client,
+            resp_state: Default::default(),
+        }
     }
 
-    pub fn zmq_response(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        let recv_bytes = self.client.zmq_receive(buf)?;
-        let send_buf = [0_u8; 8];
-        self.client.zmq_send(&send_buf)?;
+    pub fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
+        if self.resp_state != ResponseState::ReadyToReceive {
+            return Err(ZmqError::ResponseError(
+                "Response State is NOT ready to receive request".to_string(),
+            ));
+        }
 
-        Ok(recv_bytes)
+        let received_byte_len = self.client.zmq_receive(buf)?;
+        self.resp_state = ResponseState::PendingToSendResponse;
+
+        Ok(received_byte_len)
+    }
+
+    pub fn zmq_response(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
+        if self.resp_state != ResponseState::PendingToSendResponse {
+            return Err(ZmqError::ResponseError(
+                "Response State is waiting to send response".to_string(),
+            ));
+        }
+
+        self.client.zmq_send(buf)?;
+        self.resp_state = ResponseState::ReadyToReceive;
+
+        Ok(())
     }
 }

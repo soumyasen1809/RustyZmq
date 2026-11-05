@@ -20,6 +20,9 @@ pub enum ZmqError {
     #[error("Unable to subscribe topic: {0:#?}")]
     SubscriberError(String),
 
+    #[error("Unable to send response back: {0:#?}")]
+    ResponseError(String),
+
     #[error("Unable to convert with reason: {0:#?}")]
     ConversionError(String),
 
