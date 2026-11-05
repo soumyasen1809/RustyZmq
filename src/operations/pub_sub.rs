@@ -48,6 +48,8 @@ impl ZmqPublisherSocket {
             .iter_mut()
             .try_for_each(|(_, v)| -> Result<(), ZmqError> {
                 if let Some(index) = v.iter_mut().position(|(id, _)| id.clone() == subscriber_id) {
+                    let mut buf = [0u8; 1024];
+                    v[index].1.zmq_receive(&mut buf)?; // Receive the unsubscribe msg from `unsubscribe_topic`
                     v.remove(index);
                 }
                 Ok(())
