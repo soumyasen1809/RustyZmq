@@ -1,3 +1,6 @@
+//! The REQ socket cannot send another request before receiving its reply.
+//! The RESP socket cannot receive another request before sending its reply.
+
 use crate::{
     operations::zmq_operations::{Req, Resp},
     zmq_error::ZmqError,
