@@ -57,7 +57,15 @@ impl ZmqPushSocket {
             .ok_or(ZmqError::PushError("ClientId absent".to_string()))?;
         self.clients.remove(index);
 
-        self.next_client_id = ClientId(self.next_client_id.0.wrapping_sub(1));
+        // Index decrement logic:
+        // Clients: [Client1, Client2, Client3]
+        // next_client_id = 1  // Client2 is next
+        // Remove Client3 (index 2). Resulting clients are:
+        // Clients: [Client1, Client2]
+        // Client2 should still be next, so the index should remain 1.
+        if index < self.next_client_id.0 {
+            self.next_client_id = ClientId(self.next_client_id.0.wrapping_sub(1));
+        }
         if self.next_client_id.0 >= self.clients.len() || self.clients.is_empty() {
             self.next_client_id = ClientId(0);
         }
