@@ -6,8 +6,8 @@ use crate::common::{
 };
 use rusty_zmq::{
     operations::{
-        zmq_operations::{Pull, Push},
         push_pull::{ZmqPullSocket, ZmqPushSocket},
+        zmq_operations::{Pull, Push},
     },
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
@@ -37,7 +37,7 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     // A single `accept()` call only establishes one connection handle.
     // Hence, `listener_type.zmq_accept()` needs to be done after each `zmq_connect`
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_client(zmq_sock_server);
+    let client_id1 = push_sock.add_client(zmq_sock_server);
 
     // Client - 2
     let zmq_sock_client2 = zmq_connect::<Pull>(&tcp_addr)?;
@@ -68,6 +68,8 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
     log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello1");
+
+    push_sock.remove_client(client_id1)?;
 
     // Client - 2 receive message
     let mut recv_msg_buf = [0_u8; 1024];

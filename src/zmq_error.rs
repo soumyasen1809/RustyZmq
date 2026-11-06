@@ -23,6 +23,9 @@ pub enum ZmqError {
     #[error("Unable to send response back: {0:#?}")]
     ResponseError(String),
 
+    #[error("Unable to send push msg back: {0:#?}")]
+    PushError(String),
+
     #[error("Unable to convert with reason: {0:#?}")]
     ConversionError(String),
 
