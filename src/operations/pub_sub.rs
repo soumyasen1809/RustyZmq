@@ -44,7 +44,7 @@ impl ZmqPublisherSocket {
     }
 
     pub async fn remove_subscriber(&mut self, subscriber_id: SubscriberId) -> Result<(), ZmqError> {
-        for (_topic, subs) in self.subscribers.iter_mut() {
+        for subs in self.subscribers.values_mut() {
             if let Some(index) = subs
                 .iter_mut()
                 .position(|(id, _)| id.clone() == subscriber_id)
