@@ -1,4 +1,4 @@
-//! PUB socket sends the same message to all subscribers
+//! PUB socket sends the same Topic to all subscribers
 //! The PUB - SUB pair can be compared to broadcasting.
 //! The PUBlish sink sends out data which can be received by one or more SUBscribers.
 
@@ -11,14 +11,14 @@ use std::{collections::HashMap, sync::atomic::AtomicUsize};
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
-type Message = String;
+type Topic = String;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SubscriberId(usize);
 
 #[derive(Debug, Default)]
 pub struct ZmqPublisherSocket {
-    subscribers: HashMap<Message, Vec<(SubscriberId, ZmqSocket<Pub>)>>,
+    subscribers: HashMap<Topic, Vec<(SubscriberId, ZmqSocket<Pub>)>>,
 }
 
 impl ZmqPublisherSocket {

@@ -6,8 +6,8 @@ use crate::common::{
 };
 use rusty_zmq::{
     operations::{
-        zmq_operations::{Pull, Push},
         push_pull::{ZmqPullSocket, ZmqPushSocket},
+        zmq_operations::{Pull, Push},
     },
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
@@ -37,21 +37,21 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     // A single `accept()` call only establishes one connection handle.
     // Hence, `listener_type.zmq_accept()` needs to be done after each `zmq_connect`
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_client(zmq_sock_server);
+    let client_id1 = push_sock.add_client(zmq_sock_server);
 
     // Client - 2
     let zmq_sock_client2 = zmq_connect::<Pull>(&tcp_addr)?;
     let mut pull_sock2 = ZmqPullSocket::new(zmq_sock_client2);
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_client(zmq_sock_server);
+    let client_id2 = push_sock.add_client(zmq_sock_server);
 
     // Client - 3
     let zmq_sock_client3 = zmq_connect::<Pull>(&tcp_addr)?;
     let mut pull_sock3 = ZmqPullSocket::new(zmq_sock_client3);
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_client(zmq_sock_server);
+    let _ = push_sock.add_client(zmq_sock_server);
 
     // Server send message
     let send_msg_buf = "Hello1";
@@ -69,6 +69,8 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello1");
 
+    push_sock.remove_client(client_id1)?;
+
     // Client - 2 receive message
     let mut recv_msg_buf = [0_u8; 1024];
     let bytes_written = pull_sock2.zmq_receive(&mut recv_msg_buf)?;
@@ -84,6 +86,20 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
     log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello3");
+
+    push_sock.remove_client(client_id2)?;
+
+    // Server send message
+    let send_msg_buf = "Hello4";
+    push_sock.zmq_send(send_msg_buf.as_bytes())?;
+
+    // Client - 3 receive message again since Client - 1 and -2 are removed
+    let mut recv_msg_buf = [0_u8; 1024];
+    let bytes_written = pull_sock3.zmq_receive(&mut recv_msg_buf)?;
+    let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
+        .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    assert_eq!(msg_buf, "Hello4");
 
     zmq_unbind::<Push>(&tcp_addr)?;
 
@@ -106,21 +122,21 @@ fn push_pull_ipc_socket() -> Result<(), ZmqError> {
     let mut pull_sock1 = ZmqPullSocket::new(zmq_sock_client1);
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_client(zmq_sock_server);
+    let client_id1 = push_sock.add_client(zmq_sock_server);
 
     // Client - 2
-    let zmq_sock_client2 = zmq_connect(&ipc_addr)?;
+    let zmq_sock_client2 = zmq_connect::<Pull>(&ipc_addr)?;
     let mut pull_sock2 = ZmqPullSocket::new(zmq_sock_client2);
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_client(zmq_sock_server);
+    let client_id2 = push_sock.add_client(zmq_sock_server);
 
     // Client - 3
-    let zmq_sock_client3 = zmq_connect(&ipc_addr)?;
+    let zmq_sock_client3 = zmq_connect::<Pull>(&ipc_addr)?;
     let mut pull_sock3 = ZmqPullSocket::new(zmq_sock_client3);
 
     let zmq_sock_server = listener_type.zmq_accept()?;
-    push_sock.add_client(zmq_sock_server);
+    let _ = push_sock.add_client(zmq_sock_server);
 
     // Server send message
     let send_msg_buf = "Hello1";
@@ -138,6 +154,8 @@ fn push_pull_ipc_socket() -> Result<(), ZmqError> {
     log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello1");
 
+    push_sock.remove_client(client_id1)?;
+
     // Client - 2 receive message
     let mut recv_msg_buf = [0_u8; 1024];
     let bytes_written = pull_sock2.zmq_receive(&mut recv_msg_buf)?;
@@ -153,6 +171,20 @@ fn push_pull_ipc_socket() -> Result<(), ZmqError> {
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
     log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello3");
+
+    push_sock.remove_client(client_id2)?;
+
+    // Server send message
+    let send_msg_buf = "Hello4";
+    push_sock.zmq_send(send_msg_buf.as_bytes())?;
+
+    // Client - 3 receive message again since Client - 1 and -2 are removed
+    let mut recv_msg_buf = [0_u8; 1024];
+    let bytes_written = pull_sock3.zmq_receive(&mut recv_msg_buf)?;
+    let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
+        .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    assert_eq!(msg_buf, "Hello4");
 
     zmq_unbind::<Push>(&ipc_addr)?;
 
