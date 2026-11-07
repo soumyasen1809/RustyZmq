@@ -33,7 +33,7 @@ impl<Operation> CommunicationTrait<Operation> for Tcp {
     }
 
     /// Nothing to cleanup for TCP
-    fn unbind(&self) -> Result<(), ZmqError> {
+    async fn unbind(&self) -> Result<(), ZmqError> {
         Ok(())
     }
 

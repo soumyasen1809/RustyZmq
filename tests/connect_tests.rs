@@ -29,7 +29,7 @@ async fn connect_tcp_address() -> Result<(), ZmqError> {
     let zmq_sock_server = listener_type.zmq_accept::<Push>().await?;
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
-    zmq_unbind::<Push>(&tcp_addr)?;
+    zmq_unbind::<Push>(&tcp_addr).await?;
 
     Ok(())
 }
@@ -52,7 +52,7 @@ async fn connect_ipc_address() -> Result<(), ZmqError> {
     let zmq_sock_server = listener_type.zmq_accept::<Push>().await?;
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
-    zmq_unbind::<Push>(&ipc_addr)?;
+    zmq_unbind::<Push>(&ipc_addr).await?;
 
     Ok(())
 }

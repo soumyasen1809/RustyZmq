@@ -4,7 +4,7 @@ use crate::{
     zmq_error::ZmqError,
     zmq_socket::ZmqSocket,
 };
-use std::{fmt::Debug, fs};
+use std::fmt::Debug;
 use tokio::net::{UnixListener, UnixStream, unix::SocketAddr};
 
 #[derive(Debug)]
@@ -41,9 +41,11 @@ impl<Operation> CommunicationTrait<Operation> for Ipc {
     }
 
     /// Delete the sock file
-    fn unbind(&self) -> Result<(), ZmqError> {
+    async fn unbind(&self) -> Result<(), ZmqError> {
         if let Some(path) = SocketAddr::as_pathname(&self.sock_address) {
-            fs::remove_file(path).map_err(|e| ZmqError::BindError(e.to_string()))
+            tokio::fs::remove_file(path)
+                .await
+                .map_err(|e| ZmqError::BindError(e.to_string()))
         } else {
             Err(ZmqError::BindError(
                 "No sock file found for IPC to remove".to_string(),

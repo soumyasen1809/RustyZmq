@@ -106,7 +106,7 @@ async fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
     assert_eq!(msg_buf, None);
 
-    zmq_unbind::<Pub>(&tcp_addr)?;
+    zmq_unbind::<Pub>(&tcp_addr).await?;
 
     Ok(())
 }
@@ -203,7 +203,7 @@ async fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
     assert_eq!(msg_buf, None);
 
-    zmq_unbind::<Pub>(&ipc_addr)?;
+    zmq_unbind::<Pub>(&ipc_addr).await?;
 
     Ok(())
 }

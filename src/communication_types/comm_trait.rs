@@ -5,7 +5,7 @@ use std::fmt::Debug;
 pub(crate) trait CommunicationTrait<Operation> {
     fn address(&self) -> Result<&str, ZmqError>;
     async fn bind(&self) -> Result<ListenerType, ZmqError>;
-    fn unbind(&self) -> Result<(), ZmqError>;
+    async fn unbind(&self) -> Result<(), ZmqError>;
     async fn connect(&self) -> Result<ZmqSocket<Operation>, ZmqError>;
 }
 
