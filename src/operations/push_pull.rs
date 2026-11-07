@@ -78,7 +78,7 @@ impl ZmqPushSocket {
         self.push_msg(buf);
 
         if self.clients.is_empty() {
-            log::warn!("[PUSH SEND]: No clients found");
+            tracing::warn!("[PUSH SEND]: No clients found");
             return Ok(());
         }
 

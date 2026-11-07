@@ -7,7 +7,7 @@ where
     let comm_typ = parse_address(address)?;
     let stream = comm_typ.connect()?;
 
-    log::debug!(
+    tracing::debug!(
         "[ZMQ CONNECT]: stream: {stream:#?} connected to address: {:#?}",
         address.as_ref()
     );
@@ -31,11 +31,11 @@ mod tests {
 
         let (listener, addr) = get_tcp_listener_with_local_address::<Push>()?;
         let client_sock = zmq_connect::<Pull>(&addr)?;
-        log::debug!("Client Socket: {client_sock:#?}");
+        tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
 
         let server_sock = listener.zmq_accept::<Push>()?;
-        log::debug!("Server Socket: {server_sock:#?}");
+        tracing::debug!("Server Socket: {server_sock:#?}");
 
         Ok(())
     }
@@ -47,14 +47,14 @@ mod tests {
         let (_temp_dir, temp_path) = get_temp_path()?;
 
         let listener = zmq_bind::<Push>(&temp_path)?;
-        log::debug!("Listener: {listener:#?}");
+        tracing::debug!("Listener: {listener:#?}");
 
         let client_sock = zmq_connect::<Pull>(&temp_path)?;
-        log::debug!("Client Socket: {client_sock:#?}");
+        tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(temp_path.contains(&client_sock.socket_addr().address()?));
 
         let server_sock = listener.zmq_accept::<Push>()?;
-        log::debug!("Server Socket: {server_sock:#?}");
+        tracing::debug!("Server Socket: {server_sock:#?}");
 
         Ok(())
     }

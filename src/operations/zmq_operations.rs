@@ -115,7 +115,7 @@ fn zmq_receive(stream: &mut StreamType, buf: &mut [u8]) -> Result<usize, ZmqErro
                 .read_exact(&mut header_bytes)
                 .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
             let header = usize::from_be_bytes(header_bytes);
-            log::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header}");
+            tracing::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header}");
             if buf.len() < header {
                 return Err(ZmqError::ReceiveError(format!(
                     "Receive data len: {header} will not fit buffer of len: {}",
@@ -132,7 +132,7 @@ fn zmq_receive(stream: &mut StreamType, buf: &mut [u8]) -> Result<usize, ZmqErro
                 .read_exact(&mut header_bytes)
                 .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
             let header = usize::from_be_bytes(header_bytes);
-            log::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header}");
+            tracing::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header}");
             if buf.len() < header {
                 return Err(ZmqError::ReceiveError(format!(
                     "Receive data len: {header} will not fit buffer of len: {}",

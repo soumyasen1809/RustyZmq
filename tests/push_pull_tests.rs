@@ -19,7 +19,7 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     init_logging();
 
     let tcp_addr = test_tcp_address();
-    log::debug!("{tcp_addr:#?}");
+    tracing::debug!("{tcp_addr:#?}");
 
     // Server
     let listener_type = zmq_bind::<Push>(&tcp_addr)?;
@@ -66,7 +66,7 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     let bytes_written = pull_sock1.zmq_receive(&mut recv_msg_buf)?;
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello1");
 
     push_sock.remove_client(client_id1)?;
@@ -76,7 +76,7 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     let bytes_written = pull_sock2.zmq_receive(&mut recv_msg_buf)?;
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello2");
 
     // Client - 3 receive message
@@ -84,7 +84,7 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     let bytes_written = pull_sock3.zmq_receive(&mut recv_msg_buf)?;
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello3");
 
     push_sock.remove_client(client_id2)?;
@@ -98,7 +98,7 @@ fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     let bytes_written = pull_sock3.zmq_receive(&mut recv_msg_buf)?;
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello4");
 
     zmq_unbind::<Push>(&tcp_addr)?;
@@ -111,7 +111,7 @@ fn push_pull_ipc_socket() -> Result<(), ZmqError> {
     init_logging();
 
     let (_dir, ipc_addr) = test_ipc_address()?;
-    log::debug!("{ipc_addr:#?}");
+    tracing::debug!("{ipc_addr:#?}");
 
     // Server
     let listener_type = zmq_bind::<Push>(&ipc_addr)?;
@@ -151,7 +151,7 @@ fn push_pull_ipc_socket() -> Result<(), ZmqError> {
     let bytes_written = pull_sock1.zmq_receive(&mut recv_msg_buf)?;
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello1");
 
     push_sock.remove_client(client_id1)?;
@@ -161,7 +161,7 @@ fn push_pull_ipc_socket() -> Result<(), ZmqError> {
     let bytes_written = pull_sock2.zmq_receive(&mut recv_msg_buf)?;
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello2");
 
     // Client - 3 receive message
@@ -169,7 +169,7 @@ fn push_pull_ipc_socket() -> Result<(), ZmqError> {
     let bytes_written = pull_sock3.zmq_receive(&mut recv_msg_buf)?;
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello3");
 
     push_sock.remove_client(client_id2)?;
@@ -183,7 +183,7 @@ fn push_pull_ipc_socket() -> Result<(), ZmqError> {
     let bytes_written = pull_sock3.zmq_receive(&mut recv_msg_buf)?;
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello4");
 
     zmq_unbind::<Push>(&ipc_addr)?;

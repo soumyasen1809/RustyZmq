@@ -6,8 +6,8 @@ use crate::common::{
 };
 use rusty_zmq::{
     operations::{
-        zmq_operations::{Pub, Sub},
         pub_sub::{ZmqPublisherSocket, ZmqSubscriberSocket},
+        zmq_operations::{Pub, Sub},
     },
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
@@ -19,7 +19,7 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     init_logging();
 
     let tcp_addr = test_tcp_address();
-    log::debug!("{tcp_addr:#?}");
+    tracing::debug!("{tcp_addr:#?}");
 
     // Server
     let listener_type = zmq_bind::<Pub>(&tcp_addr)?;
@@ -57,7 +57,7 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     // Client - 1 subscribe message
     let mut recv_msg_buf = [0_u8; 1024];
     let msg_buf = pull_sock1.zmq_subscribe(&mut recv_msg_buf)?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     let msg_buf = msg_buf.ok_or(ZmqError::ReceiveError(
         "Subscribed msg not received".to_string(),
     ))?;
@@ -71,7 +71,7 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     // Client - 2 subscribe message
     let mut recv_msg_buf = [0_u8; 1024];
     let msg_buf = pull_sock2.zmq_subscribe(&mut recv_msg_buf)?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     let msg_buf = msg_buf.ok_or(ZmqError::ReceiveError(
         "Subscribed msg not received".to_string(),
     ))?;
@@ -85,7 +85,7 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     // Client - 3 subscribe message
     let mut recv_msg_buf = [0_u8; 1024];
     let msg_buf = pull_sock3.zmq_subscribe(&mut recv_msg_buf)?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     let msg_buf = msg_buf.ok_or(ZmqError::ReceiveError(
         "Subscribed msg not received".to_string(),
     ))?;
@@ -97,7 +97,7 @@ fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
 
     let mut recv_msg_buf = [0_u8; 1024];
     let msg_buf = pull_sock3.zmq_subscribe(&mut recv_msg_buf)?;
-    log::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
     assert_eq!(msg_buf, None);
 
     zmq_unbind::<Pub>(&tcp_addr)?;
@@ -110,7 +110,7 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     init_logging();
 
     let (_dir, ipc_addr) = test_ipc_address()?;
-    log::debug!("{ipc_addr:#?}");
+    tracing::debug!("{ipc_addr:#?}");
 
     // Server
     let listener_type = zmq_bind::<Pub>(&ipc_addr)?;
@@ -148,7 +148,7 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     // Client - 1 subscribe message
     let mut recv_msg_buf = [0_u8; 1024];
     let msg_buf = pull_sock1.zmq_subscribe(&mut recv_msg_buf)?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     let msg_buf = msg_buf.ok_or(ZmqError::ReceiveError(
         "Subscribed msg not received".to_string(),
     ))?;
@@ -162,7 +162,7 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     // Client - 2 subscribe message
     let mut recv_msg_buf = [0_u8; 1024];
     let msg_buf = pull_sock2.zmq_subscribe(&mut recv_msg_buf)?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     let msg_buf = msg_buf.ok_or(ZmqError::ReceiveError(
         "Subscribed msg not received".to_string(),
     ))?;
@@ -176,7 +176,7 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     // Client - 3 subscribe message
     let mut recv_msg_buf = [0_u8; 1024];
     let msg_buf = pull_sock3.zmq_subscribe(&mut recv_msg_buf)?;
-    log::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     let msg_buf = msg_buf.ok_or(ZmqError::ReceiveError(
         "Subscribed msg not received".to_string(),
     ))?;
@@ -188,7 +188,7 @@ fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
 
     let mut recv_msg_buf = [0_u8; 1024];
     let msg_buf = pull_sock3.zmq_subscribe(&mut recv_msg_buf)?;
-    log::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
+    tracing::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
     assert_eq!(msg_buf, None);
 
     zmq_unbind::<Pub>(&ipc_addr)?;

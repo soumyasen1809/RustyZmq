@@ -6,7 +6,7 @@ pub fn zmq_bind<Operation>(address: &impl AsRef<str>) -> Result<ListenerType, Zm
     let comm_typ = parse_address::<Operation>(address)?;
     let listener = comm_typ.bind()?;
 
-    log::debug!(
+    tracing::debug!(
         "[ZMQ BIND]: listener: {listener:#?} bound to address: {:#?}",
         address.as_ref()
     );

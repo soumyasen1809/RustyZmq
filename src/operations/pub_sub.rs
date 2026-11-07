@@ -66,7 +66,7 @@ impl ZmqPublisherSocket {
             );
             data.extend_from_slice(topic.as_bytes());
             data.extend_from_slice(buf);
-            log::debug!("[ZMQ PUBLISH]: sending data: {data:#?}");
+            tracing::debug!("[ZMQ PUBLISH]: sending data: {data:#?}");
 
             return subscribers
                 .iter_mut()
@@ -87,11 +87,11 @@ impl ZmqPublisherSocket {
         let topic_len: usize = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]])
             .try_into()
             .map_err(|e: std::num::TryFromIntError| ZmqError::ConversionError(e.to_string()))?;
-        log::debug!("[ZMQ PUBLISH]: add subscriber topic len: {topic_len:#?}");
+        tracing::debug!("[ZMQ PUBLISH]: add subscriber topic len: {topic_len:#?}");
 
         let topic_end = 4 + topic_len;
         let topic = String::from_utf8_lossy(&buf[4..topic_end]).to_string();
-        log::debug!("[ZMQ PUBLISH]: add subscriber topic: {topic:#?}");
+        tracing::debug!("[ZMQ PUBLISH]: add subscriber topic: {topic:#?}");
 
         Ok(topic)
     }
@@ -125,7 +125,7 @@ impl ZmqSubscriberSocket {
         let topic_len: usize = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]])
             .try_into()
             .map_err(|e: std::num::TryFromIntError| ZmqError::ConversionError(e.to_string()))?;
-        log::debug!("[ZMQ SUBSCRIBE]: topic len: {topic_len:#?}");
+        tracing::debug!("[ZMQ SUBSCRIBE]: topic len: {topic_len:#?}");
 
         let topic_end = 4 + topic_len;
         if received_data_bytes < topic_end {
@@ -134,10 +134,10 @@ impl ZmqSubscriberSocket {
             ));
         }
         let topic = String::from_utf8_lossy(&buf[4..topic_end]).to_string();
-        log::debug!("[ZMQ SUBSCRIBE]: topic: {topic:#?}");
+        tracing::debug!("[ZMQ SUBSCRIBE]: topic: {topic:#?}");
 
         let data = buf[topic_end..received_data_bytes].to_vec();
-        log::debug!("[ZMQ SUBSCRIBE]: data: {data:#?}");
+        tracing::debug!("[ZMQ SUBSCRIBE]: data: {data:#?}");
         Ok(Some(data))
     }
 
@@ -150,7 +150,7 @@ impl ZmqSubscriberSocket {
                 .to_be_bytes(),
         );
         data.extend_from_slice(topic.as_bytes());
-        log::debug!("[ZMQ PUBLISH]: sending subscribe topic data: {data:#?}");
+        tracing::debug!("[ZMQ PUBLISH]: sending subscribe topic data: {data:#?}");
 
         self.client.zmq_send(&data)
     }
@@ -166,7 +166,7 @@ impl ZmqSubscriberSocket {
                 .to_be_bytes(),
         );
         data.extend_from_slice(topic.as_bytes());
-        log::debug!("[ZMQ PUBLISH]: sending unsubscribe topic data: {data:#?}");
+        tracing::debug!("[ZMQ PUBLISH]: sending unsubscribe topic data: {data:#?}");
 
         self.client.zmq_send(&data)?;
 
