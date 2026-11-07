@@ -21,7 +21,7 @@ impl ListenerType {
                     .map_err(|e| ZmqError::AcceptError(e.to_string()))?;
                 (
                     StreamType::TcpStream(stream),
-                    SocketAddrType::TcpSockAddr(socket_addr.into()),
+                    SocketAddrType::TcpSockAddr(socket_addr),
                 )
             }
             ListenerType::UnixIpcListener(unix_ln) => {
