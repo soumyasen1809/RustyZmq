@@ -19,8 +19,8 @@ impl ZmqPointSenderSocket {
         Self { sender }
     }
 
-    pub fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        self.sender.zmq_send(buf)
+    pub async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
+        self.sender.zmq_send(buf).await
     }
 }
 
@@ -29,7 +29,7 @@ impl ZmqPointReceiverSocket {
         Self { reciever }
     }
 
-    pub fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        self.reciever.zmq_receive(buf)
+    pub async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
+        self.reciever.zmq_receive(buf).await
     }
 }

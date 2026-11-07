@@ -11,8 +11,7 @@ impl SocketAddrType {
         match self {
             Self::TcpSockAddr(tcp_ad) => Ok(tcp_ad.to_string()),
             Self::UnixSockAddr(unix_ad) => {
-                let path = unix_ad.as_pathname();
-                let path = path.ok_or(ZmqError::SocketTypeError(
+                let path = unix_ad.as_pathname().ok_or(ZmqError::SocketTypeError(
                     "Socket Address not found".to_string(),
                 ))?;
                 let path = path.to_str().ok_or(ZmqError::ConversionError(

@@ -4,11 +4,8 @@ use crate::{
     zmq_error::ZmqError,
     zmq_socket::ZmqSocket,
 };
-use std::{
-    fmt::Debug,
-    net::{SocketAddr, TcpListener, TcpStream},
-    str::FromStr,
-};
+use std::{fmt::Debug, net::SocketAddr, str::FromStr};
+use tokio::net::{TcpListener, TcpStream};
 
 #[derive(Debug)]
 pub(crate) struct Tcp {
@@ -21,14 +18,16 @@ impl Tcp {
     }
 }
 
+#[async_trait::async_trait]
 impl<Operation> CommunicationTrait<Operation> for Tcp {
     fn address(&self) -> Result<&str, ZmqError> {
         Ok(&self.address)
     }
 
-    fn bind(&self) -> Result<ListenerType, ZmqError> {
-        let listener =
-            TcpListener::bind(&self.address).map_err(|e| ZmqError::BindError(e.to_string()))?;
+    async fn bind(&self) -> Result<ListenerType, ZmqError> {
+        let listener = TcpListener::bind(&self.address)
+            .await
+            .map_err(|e| ZmqError::BindError(e.to_string()))?;
 
         Ok(ListenerType::TcpListener(listener))
     }
@@ -38,9 +37,10 @@ impl<Operation> CommunicationTrait<Operation> for Tcp {
         Ok(())
     }
 
-    fn connect(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
-        let stream =
-            TcpStream::connect(&self.address).map_err(|e| ZmqError::ConnectError(e.to_string()))?;
+    async fn connect(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
+        let stream = TcpStream::connect(&self.address)
+            .await
+            .map_err(|e| ZmqError::ConnectError(e.to_string()))?;
         let addr = SocketAddr::from_str(<Self as CommunicationTrait<Operation>>::address(self)?)
             .map_err(|e| ZmqError::ConnectError(e.to_string()))?;
 

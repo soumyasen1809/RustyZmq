@@ -6,31 +6,33 @@ use crate::{
 
 #[derive(Debug)]
 pub enum ListenerType {
-    UnixIpcListener(std::os::unix::net::UnixListener),
-    TcpListener(std::net::TcpListener),
+    UnixIpcListener(tokio::net::UnixListener),
+    TcpListener(tokio::net::TcpListener),
 }
 
 impl ListenerType {
-    pub fn zmq_accept<Operation>(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
+    pub async fn zmq_accept<Operation>(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
         let (stream, socket_addr) = match self {
             ListenerType::TcpListener(tcp_ln) => {
                 tracing::debug!("[ACCEPT]: listener type - TcpListener");
                 let (stream, socket_addr) = tcp_ln
                     .accept()
+                    .await
                     .map_err(|e| ZmqError::AcceptError(e.to_string()))?;
                 (
                     StreamType::TcpStream(stream),
-                    SocketAddrType::TcpSockAddr(socket_addr),
+                    SocketAddrType::TcpSockAddr(socket_addr.into()),
                 )
             }
             ListenerType::UnixIpcListener(unix_ln) => {
                 tracing::debug!("[ACCEPT]: listener type - UnixListener");
                 let (stream, socket_addr) = unix_ln
                     .accept()
+                    .await
                     .map_err(|e| ZmqError::AcceptError(e.to_string()))?;
                 (
                     StreamType::UnixStream(stream),
-                    SocketAddrType::UnixSockAddr(socket_addr),
+                    SocketAddrType::UnixSockAddr(std::os::unix::net::SocketAddr::from(socket_addr)),
                 )
             }
         };

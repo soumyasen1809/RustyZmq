@@ -52,9 +52,9 @@ pub(crate) mod test_utils {
         Ok((temp_dir, format!("ipc://{}", temp_path_str)))
     }
 
-    pub(crate) fn get_tcp_listener_with_local_address<Operation>()
+    pub(crate) async fn get_tcp_listener_with_local_address<Operation>()
     -> Result<(ListenerType, String), ZmqError> {
-        let listener = zmq_bind::<Operation>(&TCP_ADDR)?;
+        let listener = zmq_bind::<Operation>(&TCP_ADDR).await?;
         tracing::debug!("Listener: {listener:#?}");
         let local_addr = listener.local_addr()?; // Port 0 has been chosen - so use local_addr to get the actual port selected by the OS
 
