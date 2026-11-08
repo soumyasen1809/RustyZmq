@@ -242,7 +242,7 @@ async fn pub_sub_tcp_concurrent() -> Result<(), ZmqError> {
     let mut all_handles = Vec::with_capacity(NUM_TEST_CLIENTS);
     for (subscriber_id, mut sock) in all_subscribers {
         let handle = tokio::spawn(async move {
-            // Client - 1 subscribe message
+            // Client - subscribe message
             let mut recv_msg_buf = [0_u8; 1024];
             let msg_buf = sock.zmq_subscribe(&mut recv_msg_buf).await?;
             tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
@@ -325,7 +325,7 @@ async fn pub_sub_ipc_concurrent() -> Result<(), ZmqError> {
     let mut all_handles = Vec::with_capacity(NUM_TEST_CLIENTS);
     for (subscriber_id, mut sock) in all_subscribers {
         let handle = tokio::spawn(async move {
-            // Client - 1 subscribe message
+            // Client - subscribe message
             let mut recv_msg_buf = [0_u8; 1024];
             let msg_buf = sock.zmq_subscribe(&mut recv_msg_buf).await?;
             tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
