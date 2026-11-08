@@ -28,11 +28,11 @@ impl ZmqPublisherSocket {
         }
     }
 
-    pub fn add_subscriber(
+    pub async fn add_subscriber(
         &mut self,
         mut subscriber: ZmqSocket<Pub>,
     ) -> Result<SubscriberId, ZmqError> {
-        let topic = self.get_topic(&mut subscriber)?;
+        let topic = self.get_topic(&mut subscriber).await?;
         let id = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let subscriber_id = SubscriberId(id);
         self.subscribers
@@ -43,20 +43,21 @@ impl ZmqPublisherSocket {
         Ok(subscriber_id)
     }
 
-    pub fn remove_subscriber(&mut self, subscriber_id: SubscriberId) -> Result<(), ZmqError> {
-        self.subscribers
-            .iter_mut()
-            .try_for_each(|(_, v)| -> Result<(), ZmqError> {
-                if let Some(index) = v.iter_mut().position(|(id, _)| id.clone() == subscriber_id) {
-                    let mut buf = [0u8; 1024];
-                    v[index].1.zmq_receive(&mut buf)?; // Receive the unsubscribe msg from `unsubscribe_topic`
-                    v.remove(index);
-                }
-                Ok(())
-            })
+    pub async fn remove_subscriber(&mut self, subscriber_id: SubscriberId) -> Result<(), ZmqError> {
+        for subs in self.subscribers.values_mut() {
+            if let Some(index) = subs
+                .iter_mut()
+                .position(|(id, _)| id.clone() == subscriber_id)
+            {
+                let mut buf = [0u8; 1024];
+                subs[index].1.zmq_receive(&mut buf).await?; // Receive the unsubscribe msg from `unsubscribe_topic`
+                subs.remove(index);
+            }
+        }
+        Ok(())
     }
 
-    pub fn zmq_publish(&mut self, topic: &str, buf: &[u8]) -> Result<(), ZmqError> {
+    pub async fn zmq_publish(&mut self, topic: &str, buf: &[u8]) -> Result<(), ZmqError> {
         if let Some(subscribers) = self.subscribers.get_mut(topic) {
             let mut data: Vec<u8> = Vec::new();
             data.extend_from_slice(
@@ -66,19 +67,19 @@ impl ZmqPublisherSocket {
             );
             data.extend_from_slice(topic.as_bytes());
             data.extend_from_slice(buf);
-            log::debug!("[ZMQ PUBLISH]: sending data: {data:#?}");
+            tracing::debug!("[ZMQ PUBLISH]: sending data: {data:#?}");
 
-            return subscribers
-                .iter_mut()
-                .try_for_each(|(_, p)| p.zmq_send(&data));
+            for (_id, p) in subscribers.iter_mut() {
+                p.zmq_send(&data).await?;
+            }
         }
 
         Ok(())
     }
 
-    fn get_topic(&mut self, subscriber: &mut ZmqSocket<Pub>) -> Result<String, ZmqError> {
+    async fn get_topic(&mut self, subscriber: &mut ZmqSocket<Pub>) -> Result<String, ZmqError> {
         let mut buf = [0u8; 1024];
-        let topic_bytes = subscriber.zmq_receive(&mut buf)?;
+        let topic_bytes = subscriber.zmq_receive(&mut buf).await?;
         if topic_bytes < 4 {
             return Err(ZmqError::ReceiveError(
                 "Incomplete subscribe topic received".to_string(),
@@ -87,11 +88,11 @@ impl ZmqPublisherSocket {
         let topic_len: usize = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]])
             .try_into()
             .map_err(|e: std::num::TryFromIntError| ZmqError::ConversionError(e.to_string()))?;
-        log::debug!("[ZMQ PUBLISH]: add subscriber topic len: {topic_len:#?}");
+        tracing::debug!("[ZMQ PUBLISH]: add subscriber topic len: {topic_len:#?}");
 
         let topic_end = 4 + topic_len;
         let topic = String::from_utf8_lossy(&buf[4..topic_end]).to_string();
-        log::debug!("[ZMQ PUBLISH]: add subscriber topic: {topic:#?}");
+        tracing::debug!("[ZMQ PUBLISH]: add subscriber topic: {topic:#?}");
 
         Ok(topic)
     }
@@ -111,12 +112,12 @@ impl ZmqSubscriberSocket {
         }
     }
 
-    pub fn zmq_subscribe(&mut self, buf: &mut [u8]) -> Result<Option<Vec<u8>>, ZmqError> {
+    pub async fn zmq_subscribe(&mut self, buf: &mut [u8]) -> Result<Option<Vec<u8>>, ZmqError> {
         if self.subscribed_topic.as_ref().is_none() {
             return Ok(None);
         };
 
-        let received_data_bytes = self.client.zmq_receive(buf)?;
+        let received_data_bytes = self.client.zmq_receive(buf).await?;
         if received_data_bytes < 4 {
             return Err(ZmqError::ReceiveError(
                 "Incomplete subscribe header received".to_string(),
@@ -125,7 +126,7 @@ impl ZmqSubscriberSocket {
         let topic_len: usize = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]])
             .try_into()
             .map_err(|e: std::num::TryFromIntError| ZmqError::ConversionError(e.to_string()))?;
-        log::debug!("[ZMQ SUBSCRIBE]: topic len: {topic_len:#?}");
+        tracing::debug!("[ZMQ SUBSCRIBE]: topic len: {topic_len:#?}");
 
         let topic_end = 4 + topic_len;
         if received_data_bytes < topic_end {
@@ -134,14 +135,14 @@ impl ZmqSubscriberSocket {
             ));
         }
         let topic = String::from_utf8_lossy(&buf[4..topic_end]).to_string();
-        log::debug!("[ZMQ SUBSCRIBE]: topic: {topic:#?}");
+        tracing::debug!("[ZMQ SUBSCRIBE]: topic: {topic:#?}");
 
         let data = buf[topic_end..received_data_bytes].to_vec();
-        log::debug!("[ZMQ SUBSCRIBE]: data: {data:#?}");
+        tracing::debug!("[ZMQ SUBSCRIBE]: data: {data:#?}");
         Ok(Some(data))
     }
 
-    pub fn subscribe_topic(&mut self, topic: &str) -> Result<(), ZmqError> {
+    pub async fn subscribe_topic(&mut self, topic: &str) -> Result<(), ZmqError> {
         self.subscribed_topic = Some(topic.to_string());
 
         let mut data: Vec<u8> = Vec::new();
@@ -150,12 +151,12 @@ impl ZmqSubscriberSocket {
                 .to_be_bytes(),
         );
         data.extend_from_slice(topic.as_bytes());
-        log::debug!("[ZMQ PUBLISH]: sending subscribe topic data: {data:#?}");
+        tracing::debug!("[ZMQ PUBLISH]: sending subscribe topic data: {data:#?}");
 
-        self.client.zmq_send(&data)
+        self.client.zmq_send(&data).await
     }
 
-    pub fn unsubscribe_topic(&mut self) -> Result<(), ZmqError> {
+    pub async fn unsubscribe_topic(&mut self) -> Result<(), ZmqError> {
         let Some(topic) = self.subscribed_topic.as_mut() else {
             return Err(ZmqError::SendError("Subscribed to no topic".to_string()));
         };
@@ -166,9 +167,9 @@ impl ZmqSubscriberSocket {
                 .to_be_bytes(),
         );
         data.extend_from_slice(topic.as_bytes());
-        log::debug!("[ZMQ PUBLISH]: sending unsubscribe topic data: {data:#?}");
+        tracing::debug!("[ZMQ PUBLISH]: sending unsubscribe topic data: {data:#?}");
 
-        self.client.zmq_send(&data)?;
+        self.client.zmq_send(&data).await?;
 
         self.subscribed_topic = None;
 

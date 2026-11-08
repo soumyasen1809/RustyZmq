@@ -11,48 +11,48 @@ use rusty_zmq::{
     zmq_error::ZmqError,
 };
 
-#[test]
-fn connect_tcp_address() -> Result<(), ZmqError> {
+#[tokio::test]
+async fn connect_tcp_address() -> Result<(), ZmqError> {
     init_logging();
 
     let tcp_addr = test_tcp_address();
-    log::debug!("{tcp_addr:#?}");
+    tracing::debug!("{tcp_addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<Push>(&tcp_addr)?;
+    let listener_type = zmq_bind::<Push>(&tcp_addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Pull>(&tcp_addr)?;
-    log::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
+    let zmq_sock_client = zmq_connect::<Pull>(&tcp_addr).await?;
+    tracing::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
     assert!(tcp_addr.contains(&zmq_sock_client.socket_addr().address()?));
 
-    let zmq_sock_server = listener_type.zmq_accept::<Push>()?;
-    log::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
+    let zmq_sock_server = listener_type.zmq_accept::<Push>().await?;
+    tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
-    zmq_unbind::<Push>(&tcp_addr)?;
+    zmq_unbind::<Push>(&tcp_addr).await?;
 
     Ok(())
 }
 
-#[test]
-fn connect_ipc_address() -> Result<(), ZmqError> {
+#[tokio::test]
+async fn connect_ipc_address() -> Result<(), ZmqError> {
     init_logging();
 
     let (_dir, ipc_addr) = test_ipc_address()?;
-    log::debug!("{ipc_addr:#?}");
+    tracing::debug!("{ipc_addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<Push>(&ipc_addr)?;
+    let listener_type = zmq_bind::<Push>(&ipc_addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Pull>(&ipc_addr)?;
-    log::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
+    let zmq_sock_client = zmq_connect::<Pull>(&ipc_addr).await?;
+    tracing::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
     assert!(ipc_addr.contains(&zmq_sock_client.socket_addr().address()?));
 
-    let zmq_sock_server = listener_type.zmq_accept::<Push>()?;
-    log::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
+    let zmq_sock_server = listener_type.zmq_accept::<Push>().await?;
+    tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
-    zmq_unbind::<Push>(&ipc_addr)?;
+    zmq_unbind::<Push>(&ipc_addr).await?;
 
     Ok(())
 }

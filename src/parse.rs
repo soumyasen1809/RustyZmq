@@ -32,7 +32,7 @@ mod tests {
     fn parse_tcp_address() -> Result<(), ZmqError> {
         init_logging();
         let parsed_addr = parse_address::<Push>(&TCP_ADDR)?;
-        log::debug!("parsed address {parsed_addr:#?}");
+        tracing::debug!("parsed address {parsed_addr:#?}");
 
         assert!(TCP_ADDR.contains(parsed_addr.address()?));
         Ok(())
@@ -42,7 +42,7 @@ mod tests {
     fn parse_ipc_address() -> Result<(), ZmqError> {
         init_logging();
         let parsed_addr = parse_address::<Pull>(&IPC_ADDR)?;
-        log::debug!("parsed address {parsed_addr:#?}");
+        tracing::debug!("parsed address {parsed_addr:#?}");
 
         assert!(IPC_ADDR.contains(parsed_addr.address()?));
         Ok(())

@@ -41,27 +41,27 @@ impl ZmqRequestSocket {
         }
     }
 
-    pub fn zmq_request(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
+    pub async fn zmq_request(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
         if self.req_state != RequestState::Ready {
             return Err(ZmqError::ResponseError(
                 "Request State is NOT ready".to_string(),
             ));
         }
 
-        self.client.zmq_send(buf)?;
+        self.client.zmq_send(buf).await?;
         self.req_state = RequestState::PendingReply;
 
         Ok(())
     }
 
-    pub fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
+    pub async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
         if self.req_state != RequestState::PendingReply {
             return Err(ZmqError::ResponseError(
                 "Request State is NOT waiting for a response".to_string(),
             ));
         }
 
-        let received_byte_len = self.client.zmq_receive(buf)?;
+        let received_byte_len = self.client.zmq_receive(buf).await?;
         self.req_state = RequestState::Ready;
 
         Ok(received_byte_len)
@@ -76,27 +76,27 @@ impl ZmqResponseSocket {
         }
     }
 
-    pub fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
+    pub async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
         if self.resp_state != ResponseState::ReadyToReceive {
             return Err(ZmqError::ResponseError(
                 "Response State is NOT ready to receive request".to_string(),
             ));
         }
 
-        let received_byte_len = self.client.zmq_receive(buf)?;
+        let received_byte_len = self.client.zmq_receive(buf).await?;
         self.resp_state = ResponseState::PendingToSendResponse;
 
         Ok(received_byte_len)
     }
 
-    pub fn zmq_response(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
+    pub async fn zmq_response(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
         if self.resp_state != ResponseState::PendingToSendResponse {
             return Err(ZmqError::ResponseError(
                 "Response State is waiting to send response".to_string(),
             ));
         }
 
-        self.client.zmq_send(buf)?;
+        self.client.zmq_send(buf).await?;
         self.resp_state = ResponseState::ReadyToReceive;
 
         Ok(())

@@ -40,55 +40,55 @@ mod tests {
         zmq_error::ZmqError,
     };
 
-    #[test]
-    fn point_send_receive_tcp() -> Result<(), ZmqError> {
+    #[tokio::test]
+    async fn point_send_receive_tcp() -> Result<(), ZmqError> {
         init_logging();
 
-        let (listener, addr) = get_tcp_listener_with_local_address::<PointSend>()?;
-        let client_sock = zmq_connect::<PointReceive>(&addr)?;
-        log::debug!("Client Socket: {client_sock:#?}");
+        let (listener, addr) = get_tcp_listener_with_local_address::<PointSend>().await?;
+        let client_sock = zmq_connect::<PointReceive>(&addr).await?;
+        tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
         let mut point_client_sock = ZmqPointReceiverSocket::new(client_sock);
 
-        let server_sock = listener.zmq_accept::<PointSend>()?;
-        log::debug!("Server Socket: {server_sock:#?}");
+        let server_sock = listener.zmq_accept::<PointSend>().await?;
+        tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
         let request = "Ping";
-        point_server_sock.zmq_send(request.as_bytes())?;
+        point_server_sock.zmq_send(request.as_bytes()).await?;
 
         let mut buf = [0_u8; 1024];
-        let bytes_written = point_client_sock.zmq_receive(&mut buf)?;
+        let bytes_written = point_client_sock.zmq_receive(&mut buf).await?;
         let response = buf[..bytes_written].to_vec();
-        log::debug!("Received buffer: {:#?}", response);
+        tracing::debug!("Received buffer: {:#?}", response);
         assert_eq!(response, request.as_bytes());
 
         Ok(())
     }
 
-    #[test]
-    fn point_send_receive_ipc() -> Result<(), ZmqError> {
+    #[tokio::test]
+    async fn point_send_receive_ipc() -> Result<(), ZmqError> {
         init_logging();
 
         let (_temp_dir, temp_path) = get_temp_path()?;
 
-        let listener = zmq_bind::<PointSend>(&temp_path)?;
-        log::debug!("Listener: {listener:#?}");
+        let listener = zmq_bind::<PointSend>(&temp_path).await?;
+        tracing::debug!("Listener: {listener:#?}");
 
-        let client_sock = zmq_connect::<PointReceive>(&temp_path)?;
-        log::debug!("Client Socket: {client_sock:#?}");
+        let client_sock = zmq_connect::<PointReceive>(&temp_path).await?;
+        tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(temp_path.contains(&client_sock.socket_addr().address()?));
         let mut point_client_sock = ZmqPointReceiverSocket::new(client_sock);
 
-        let server_sock = listener.zmq_accept::<PointSend>()?;
-        log::debug!("Server Socket: {server_sock:#?}");
+        let server_sock = listener.zmq_accept::<PointSend>().await?;
+        tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
         let request = "Ping";
-        point_server_sock.zmq_send(request.as_bytes())?;
+        point_server_sock.zmq_send(request.as_bytes()).await?;
 
         let mut buf = [0_u8; 1024];
-        let bytes_written = point_client_sock.zmq_receive(&mut buf)?;
+        let bytes_written = point_client_sock.zmq_receive(&mut buf).await?;
         let response = buf[..bytes_written].to_vec();
-        log::debug!("Received buffer: {:#?}", response);
+        tracing::debug!("Received buffer: {:#?}", response);
         assert_eq!(response, request.as_bytes());
 
         Ok(())

@@ -73,12 +73,12 @@ impl ZmqPushSocket {
         Ok(())
     }
 
-    pub fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
+    pub async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
         // Add the msg to send to the message queue
         self.push_msg(buf);
 
         if self.clients.is_empty() {
-            log::warn!("[PUSH SEND]: No clients found");
+            tracing::warn!("[PUSH SEND]: No clients found");
             return Ok(());
         }
 
@@ -88,7 +88,7 @@ impl ZmqPushSocket {
                 .clients
                 .get_mut(self.next_client_id.0)
                 .ok_or(ZmqError::SendError("No client found".to_string()))?;
-            client.zmq_send(&msg)?;
+            client.zmq_send(&msg).await?;
 
             // Increase the next client id
             self.next_client_id = ClientId(self.next_client_id.0.wrapping_add(1));
@@ -106,7 +106,7 @@ impl ZmqPullSocket {
         Self { client }
     }
 
-    pub fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        self.client.zmq_receive(buf)
+    pub async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
+        self.client.zmq_receive(buf).await
     }
 }

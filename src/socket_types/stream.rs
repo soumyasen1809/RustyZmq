@@ -1,5 +1,5 @@
 #[derive(Debug)]
 pub enum StreamType {
-    UnixStream(std::os::unix::net::UnixStream),
-    TcpStream(std::net::TcpStream),
+    UnixStream(tokio::net::UnixStream),
+    TcpStream(tokio::net::TcpStream),
 }

@@ -6,17 +6,18 @@ use crate::{
 
 #[derive(Debug)]
 pub enum ListenerType {
-    UnixIpcListener(std::os::unix::net::UnixListener),
-    TcpListener(std::net::TcpListener),
+    UnixIpcListener(tokio::net::UnixListener),
+    TcpListener(tokio::net::TcpListener),
 }
 
 impl ListenerType {
-    pub fn zmq_accept<Operation>(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
+    pub async fn zmq_accept<Operation>(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
         let (stream, socket_addr) = match self {
             ListenerType::TcpListener(tcp_ln) => {
-                log::debug!("[ACCEPT]: listener type - TcpListener");
+                tracing::debug!("[ACCEPT]: listener type - TcpListener");
                 let (stream, socket_addr) = tcp_ln
                     .accept()
+                    .await
                     .map_err(|e| ZmqError::AcceptError(e.to_string()))?;
                 (
                     StreamType::TcpStream(stream),
@@ -24,13 +25,14 @@ impl ListenerType {
                 )
             }
             ListenerType::UnixIpcListener(unix_ln) => {
-                log::debug!("[ACCEPT]: listener type - UnixListener");
+                tracing::debug!("[ACCEPT]: listener type - UnixListener");
                 let (stream, socket_addr) = unix_ln
                     .accept()
+                    .await
                     .map_err(|e| ZmqError::AcceptError(e.to_string()))?;
                 (
                     StreamType::UnixStream(stream),
-                    SocketAddrType::UnixSockAddr(socket_addr),
+                    SocketAddrType::UnixSockAddr(std::os::unix::net::SocketAddr::from(socket_addr)),
                 )
             }
         };
@@ -47,7 +49,7 @@ impl ListenerType {
                 Ok(addr.to_string())
             }
             ListenerType::UnixIpcListener(_) => {
-                log::error!("Local Address not possible for UnixIpcListener");
+                tracing::error!("Local Address not possible for UnixIpcListener");
                 Err(ZmqError::SocketTypeError(
                     "Local Address not possible for UnixIpcListener".to_string(),
                 ))
