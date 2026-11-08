@@ -15,13 +15,16 @@ pub(crate) struct Ipc {
 impl Ipc {
     pub(crate) fn new(sock_address: String) -> Result<Self, ZmqError> {
         Ok(Self {
-            sock_address: tokio_sock_addr(sock_address)?,
+            sock_address: tokio::net::unix::SocketAddr::from(
+                std::os::unix::net::SocketAddr::from_pathname(sock_address)
+                    .map_err(|e| ZmqError::SocketTypeError(e.to_string()))?,
+            ),
         })
     }
 }
 
 #[async_trait::async_trait]
-impl<Operation> CommunicationTrait<Operation> for Ipc {
+impl<Operation: Send + Sync> CommunicationTrait<Operation> for Ipc {
     fn address(&self) -> Result<&str, ZmqError> {
         if let Some(path) = self.sock_address.as_pathname()
             && let Some(p) = path.to_str()
@@ -67,11 +70,4 @@ impl<Operation> CommunicationTrait<Operation> for Ipc {
             SocketAddrType::UnixSockAddr(addr),
         ))
     }
-}
-
-fn tokio_sock_addr(sock_address: String) -> Result<tokio::net::unix::SocketAddr, ZmqError> {
-    Ok(tokio::net::unix::SocketAddr::from(
-        std::os::unix::net::SocketAddr::from_pathname(sock_address)
-            .map_err(|e| ZmqError::SocketTypeError(e.to_string()))?,
-    ))
 }

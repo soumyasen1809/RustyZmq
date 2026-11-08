@@ -19,7 +19,7 @@ impl Tcp {
 }
 
 #[async_trait::async_trait]
-impl<Operation> CommunicationTrait<Operation> for Tcp {
+impl<Operation: Send + Sync> CommunicationTrait<Operation> for Tcp {
     fn address(&self) -> Result<&str, ZmqError> {
         Ok(&self.address)
     }
