@@ -8,7 +8,7 @@ pub struct ZmqSocket<Operation> {
     _operation: PhantomData<Operation>,
 }
 
-impl<Operation> ZmqSocket<Operation> {
+impl<Operation: Send + Sync> ZmqSocket<Operation> {
     pub fn new(stream: StreamType, socket_addr: SocketAddrType) -> Self {
         Self {
             stream,

@@ -32,6 +32,9 @@ pub enum ZmqError {
     #[error("Found socket type {0:#?} instead of IPC/TCP")]
     SocketTypeError(String),
 
+    #[error(transparent)]
+    JoinHandleError(tokio::task::JoinError),
+
     #[error("TempDir error: {0:#?}")]
     TempDirError(String),
 }

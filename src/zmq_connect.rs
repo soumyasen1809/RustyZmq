@@ -4,7 +4,7 @@ pub async fn zmq_connect<Operation>(
     address: &impl AsRef<str>,
 ) -> Result<ZmqSocket<Operation>, ZmqError>
 where
-    Operation: std::fmt::Debug,
+    Operation: std::fmt::Debug + Send + Sync,
 {
     let comm_typ = parse_address(address)?;
     let stream = comm_typ.connect().await?;

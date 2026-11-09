@@ -3,7 +3,7 @@ use crate::{
     zmq_error::ZmqError,
 };
 
-pub(crate) fn parse_address<Operation>(
+pub(crate) fn parse_address<Operation: Send + Sync>(
     address: &impl AsRef<str>,
 ) -> Result<Box<dyn CommunicationTrait<Operation>>, ZmqError> {
     if let Some((comm_type, addr)) = address.as_ref().split_once("://") {

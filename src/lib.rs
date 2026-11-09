@@ -52,7 +52,7 @@ pub(crate) mod test_utils {
         Ok((temp_dir, format!("ipc://{}", temp_path_str)))
     }
 
-    pub(crate) async fn get_tcp_listener_with_local_address<Operation>()
+    pub(crate) async fn get_tcp_listener_with_local_address<Operation: Send + Sync>()
     -> Result<(ListenerType, String), ZmqError> {
         let listener = zmq_bind::<Operation>(&TCP_ADDR).await?;
         tracing::debug!("Listener: {listener:#?}");

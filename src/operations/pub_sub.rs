@@ -7,18 +7,23 @@ use crate::{
     zmq_error::ZmqError,
     zmq_socket::ZmqSocket,
 };
-use std::{collections::HashMap, sync::atomic::AtomicUsize};
+use std::{
+    collections::HashMap,
+    sync::{Arc, atomic::AtomicUsize},
+};
+use tokio::sync::Mutex;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 type Topic = String;
+type SubscriberMap = HashMap<Topic, Vec<(SubscriberId, Arc<Mutex<ZmqSocket<Pub>>>)>>;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SubscriberId(usize);
 
 #[derive(Debug, Default)]
 pub struct ZmqPublisherSocket {
-    subscribers: HashMap<Topic, Vec<(SubscriberId, ZmqSocket<Pub>)>>,
+    subscribers: SubscriberMap,
 }
 
 impl ZmqPublisherSocket {
@@ -38,7 +43,7 @@ impl ZmqPublisherSocket {
         self.subscribers
             .entry(topic)
             .or_default()
-            .push((subscriber_id.clone(), subscriber));
+            .push((subscriber_id.clone(), Arc::new(Mutex::new(subscriber))));
 
         Ok(subscriber_id)
     }
@@ -50,7 +55,17 @@ impl ZmqPublisherSocket {
                 .position(|(id, _)| id.clone() == subscriber_id)
             {
                 let mut buf = [0u8; 1024];
-                subs[index].1.zmq_receive(&mut buf).await?; // Receive the unsubscribe msg from `unsubscribe_topic`
+                {
+                    let mut guard = subs
+                        .get_mut(index)
+                        .ok_or(ZmqError::SubscriberError(format!(
+                            "No subscriber found for given index {index}"
+                        )))?
+                        .1
+                        .lock()
+                        .await;
+                    guard.zmq_receive(&mut buf).await?; // Receive the unsubscribe msg from `unsubscribe_topic`
+                }
                 subs.remove(index);
             }
         }
@@ -58,6 +73,8 @@ impl ZmqPublisherSocket {
     }
 
     pub async fn zmq_publish(&mut self, topic: &str, buf: &[u8]) -> Result<(), ZmqError> {
+        let mut publish_handles = Vec::new();
+
         if let Some(subscribers) = self.subscribers.get_mut(topic) {
             let mut data: Vec<u8> = Vec::new();
             data.extend_from_slice(
@@ -69,8 +86,19 @@ impl ZmqPublisherSocket {
             data.extend_from_slice(buf);
             tracing::debug!("[ZMQ PUBLISH]: sending data: {data:#?}");
 
-            for (_id, p) in subscribers.iter_mut() {
-                p.zmq_send(&data).await?;
+            let data = Arc::new(data);
+            for (_id, sock) in subscribers.iter_mut() {
+                let sock_clone = Arc::clone(sock);
+                let data_clone = Arc::clone(&data);
+                let handle = tokio::spawn(async move {
+                    let mut guard = sock_clone.lock().await;
+                    guard.zmq_send(&data_clone).await
+                });
+                publish_handles.push(handle);
+            }
+
+            for h in publish_handles {
+                h.await.map_err(ZmqError::JoinHandleError)??;
             }
         }
 
