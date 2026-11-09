@@ -59,6 +59,7 @@ impl ZmqPushSocket {
         let client_id = ClientId(COUNTER.fetch_add(1, Ordering::Relaxed));
         let (tx, mut rx) = mpsc::channel(CHANNEL_BUFFER);
         let client_info = ClientInfo::new(client_id, tx);
+        self.clients.push_back(client_info.clone());
 
         tokio::spawn(async move {
             while let Some(msg) = rx.recv().await {
