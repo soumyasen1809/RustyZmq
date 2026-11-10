@@ -37,14 +37,14 @@ async fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     // A single `accept()` call only establishes one connection handle.
     // Hence, `listener_type.zmq_accept()` needs to be done after each `zmq_connect`
     let zmq_sock_server = listener_type.zmq_accept().await?;
-    let client_id1 = push_sock.add_client(zmq_sock_server);
+    let client_id1 = push_sock.add_client(zmq_sock_server)?;
 
     // Client - 2
     let zmq_sock_client2 = zmq_connect::<Pull>(&tcp_addr).await?;
     let mut pull_sock2 = ZmqPullSocket::new(zmq_sock_client2);
 
     let zmq_sock_server = listener_type.zmq_accept().await?;
-    let client_id2 = push_sock.add_client(zmq_sock_server);
+    let client_id2 = push_sock.add_client(zmq_sock_server)?;
 
     // Client - 3
     let zmq_sock_client3 = zmq_connect::<Pull>(&tcp_addr).await?;
@@ -55,11 +55,11 @@ async fn push_pull_tcp_socket() -> Result<(), ZmqError> {
 
     // Server send message
     let send_msg_buf = "Hello1";
-    push_sock.zmq_send(send_msg_buf.as_bytes()).await?;
+    push_sock.zmq_send(send_msg_buf.as_bytes())?;
     let send_msg_buf = "Hello2";
-    push_sock.zmq_send(send_msg_buf.as_bytes()).await?;
+    push_sock.zmq_send(send_msg_buf.as_bytes())?;
     let send_msg_buf = "Hello3";
-    push_sock.zmq_send(send_msg_buf.as_bytes()).await?;
+    push_sock.zmq_send(send_msg_buf.as_bytes())?;
 
     // Client - 1 receive message
     let mut recv_msg_buf = [0_u8; 1024];
@@ -91,7 +91,7 @@ async fn push_pull_tcp_socket() -> Result<(), ZmqError> {
 
     // Server send message
     let send_msg_buf = "Hello4";
-    push_sock.zmq_send(send_msg_buf.as_bytes()).await?;
+    push_sock.zmq_send(send_msg_buf.as_bytes())?;
 
     // Client - 3 receive message again since Client - 1 and -2 are removed
     let mut recv_msg_buf = [0_u8; 1024];
@@ -122,14 +122,14 @@ async fn push_pull_ipc_socket() -> Result<(), ZmqError> {
     let mut pull_sock1 = ZmqPullSocket::new(zmq_sock_client1);
 
     let zmq_sock_server = listener_type.zmq_accept().await?;
-    let client_id1 = push_sock.add_client(zmq_sock_server);
+    let client_id1 = push_sock.add_client(zmq_sock_server)?;
 
     // Client - 2
     let zmq_sock_client2 = zmq_connect::<Pull>(&ipc_addr).await?;
     let mut pull_sock2 = ZmqPullSocket::new(zmq_sock_client2);
 
     let zmq_sock_server = listener_type.zmq_accept().await?;
-    let client_id2 = push_sock.add_client(zmq_sock_server);
+    let client_id2 = push_sock.add_client(zmq_sock_server)?;
 
     // Client - 3
     let zmq_sock_client3 = zmq_connect::<Pull>(&ipc_addr).await?;
@@ -140,11 +140,11 @@ async fn push_pull_ipc_socket() -> Result<(), ZmqError> {
 
     // Server send message
     let send_msg_buf = "Hello1";
-    push_sock.zmq_send(send_msg_buf.as_bytes()).await?;
+    push_sock.zmq_send(send_msg_buf.as_bytes())?;
     let send_msg_buf = "Hello2";
-    push_sock.zmq_send(send_msg_buf.as_bytes()).await?;
+    push_sock.zmq_send(send_msg_buf.as_bytes())?;
     let send_msg_buf = "Hello3";
-    push_sock.zmq_send(send_msg_buf.as_bytes()).await?;
+    push_sock.zmq_send(send_msg_buf.as_bytes())?;
 
     // Client - 1 receive message
     let mut recv_msg_buf = [0_u8; 1024];
@@ -176,7 +176,7 @@ async fn push_pull_ipc_socket() -> Result<(), ZmqError> {
 
     // Server send message
     let send_msg_buf = "Hello4";
-    push_sock.zmq_send(send_msg_buf.as_bytes()).await?;
+    push_sock.zmq_send(send_msg_buf.as_bytes())?;
 
     // Client - 3 receive message again since Client - 1 and -2 are removed
     let mut recv_msg_buf = [0_u8; 1024];

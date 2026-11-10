@@ -8,18 +8,38 @@ use crate::{
 };
 use std::{
     collections::VecDeque,
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
+use tokio::sync::mpsc;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
+const CHANNEL_BUFFER: usize = 1024;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub struct ClientId(usize);
+struct ClientId(usize);
+
+#[derive(Debug, Clone)]
+pub struct ClientInfo {
+    id: ClientId,
+    data_tx: mpsc::Sender<Arc<[u8]>>,
+}
+
+impl ClientInfo {
+    fn new(id: ClientId, data_tx: mpsc::Sender<Arc<[u8]>>) -> Self {
+        Self { id, data_tx }
+    }
+
+    fn id(&self) -> ClientId {
+        self.id.clone()
+    }
+}
 
 #[derive(Debug, Default)]
 pub struct ZmqPushSocket {
-    message_queue: VecDeque<Vec<u8>>,
-    clients: Vec<(ClientId, ZmqSocket<Push>)>,
+    clients: VecDeque<ClientInfo>,
     next_client_id: ClientId,
 }
 
@@ -35,25 +55,27 @@ impl ZmqPushSocket {
         }
     }
 
-    pub(crate) fn push_msg(&mut self, msg: &[u8]) {
-        self.message_queue.push_back(msg.to_vec());
-    }
-
-    pub(crate) fn pop_msg(&mut self) -> Option<Vec<u8>> {
-        self.message_queue.pop_front()
-    }
-
-    pub fn add_client(&mut self, client: ZmqSocket<Push>) -> ClientId {
+    pub fn add_client(&mut self, mut client: ZmqSocket<Push>) -> Result<ClientInfo, ZmqError> {
         let client_id = ClientId(COUNTER.fetch_add(1, Ordering::Relaxed));
-        self.clients.push((client_id.clone(), client));
-        client_id
+        let (tx, mut rx) = mpsc::channel(CHANNEL_BUFFER);
+        let client_info = ClientInfo::new(client_id, tx);
+        self.clients.push_back(client_info.clone());
+
+        tokio::spawn(async move {
+            while let Some(msg) = rx.recv().await {
+                client.zmq_send(&msg).await?;
+            }
+            Ok::<(), ZmqError>(())
+        });
+
+        Ok(client_info)
     }
 
-    pub fn remove_client(&mut self, client_id: ClientId) -> Result<(), ZmqError> {
+    pub fn remove_client(&mut self, client_info: ClientInfo) -> Result<(), ZmqError> {
         let index = self
             .clients
             .iter()
-            .position(|(id, _)| id.clone() == client_id)
+            .position(|info| info.id() == client_info.id())
             .ok_or(ZmqError::PushError("ClientId absent".to_string()))?;
         self.clients.remove(index);
 
@@ -73,28 +95,28 @@ impl ZmqPushSocket {
         Ok(())
     }
 
-    pub async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        // Add the msg to send to the message queue
-        self.push_msg(buf);
-
+    pub fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
+        // When no peers are available, sending blocks or returns an error.
+        // Messages must not simply be accepted and discarded or indefinitely buffered globally.
         if self.clients.is_empty() {
             tracing::warn!("[PUSH SEND]: No clients found");
             return Ok(());
         }
 
         // Send the messages in the message queue to the clients
-        while let Some(msg) = self.pop_msg() {
-            let (_, client) = self
-                .clients
-                .get_mut(self.next_client_id.0)
-                .ok_or(ZmqError::SendError("No client found".to_string()))?;
-            client.zmq_send(&msg).await?;
+        let client_info = self
+            .clients
+            .get_mut(self.next_client_id.0)
+            .ok_or(ZmqError::SendError("No client found".to_string()))?;
+        client_info
+            .data_tx
+            .try_send(Arc::from(buf))
+            .map_err(|e| ZmqError::SendError(e.to_string()))?;
 
-            // Increase the next client id
-            self.next_client_id = ClientId(self.next_client_id.0.wrapping_add(1));
-            if self.next_client_id.0 >= self.clients.len() || self.clients.is_empty() {
-                self.next_client_id = ClientId(0);
-            }
+        // Increase the next client id
+        self.next_client_id = ClientId(self.next_client_id.0.wrapping_add(1));
+        if self.next_client_id.0 >= self.clients.len() || self.clients.is_empty() {
+            self.next_client_id = ClientId(0);
         }
 
         Ok(())
