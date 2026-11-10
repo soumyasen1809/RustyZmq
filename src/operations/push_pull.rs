@@ -19,10 +19,10 @@ static COUNTER: AtomicUsize = AtomicUsize::new(0);
 const CHANNEL_BUFFER: usize = 1024;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct ClientId(usize);
+pub struct ClientId(usize);
 
 #[derive(Debug, Clone)]
-pub struct ClientInfo {
+struct ClientInfo {
     id: ClientId,
     data_tx: mpsc::Sender<Arc<[u8]>>,
 }
@@ -55,7 +55,7 @@ impl ZmqPushSocket {
         }
     }
 
-    pub fn add_client(&mut self, mut client: ZmqSocket<Push>) -> Result<ClientInfo, ZmqError> {
+    pub fn add_client(&mut self, mut client: ZmqSocket<Push>) -> Result<ClientId, ZmqError> {
         let client_id = ClientId(COUNTER.fetch_add(1, Ordering::Relaxed));
         let (tx, mut rx) = mpsc::channel(CHANNEL_BUFFER);
         let client_info = ClientInfo::new(client_id, tx);
@@ -68,14 +68,14 @@ impl ZmqPushSocket {
             Ok::<(), ZmqError>(())
         });
 
-        Ok(client_info)
+        Ok(client_info.id())
     }
 
-    pub fn remove_client(&mut self, client_info: ClientInfo) -> Result<(), ZmqError> {
+    pub fn remove_client(&mut self, client_info: ClientId) -> Result<(), ZmqError> {
         let index = self
             .clients
             .iter()
-            .position(|info| info.id() == client_info.id())
+            .position(|info| info.id() == client_info)
             .ok_or(ZmqError::PushError("ClientId absent".to_string()))?;
         self.clients.remove(index);
 
