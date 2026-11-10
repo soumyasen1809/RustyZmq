@@ -99,8 +99,9 @@ impl ZmqPushSocket {
         // When no peers are available, sending blocks or returns an error.
         // Messages must not simply be accepted and discarded or indefinitely buffered globally.
         if self.clients.is_empty() {
-            tracing::warn!("[PUSH SEND]: No clients found");
-            return Ok(());
+            return Err(ZmqError::SendError(
+                "[PUSH SEND]: No clients found".to_string(),
+            ));
         }
 
         // Send the messages in the message queue to the clients
