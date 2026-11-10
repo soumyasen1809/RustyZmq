@@ -86,7 +86,9 @@ impl ZmqSocket<Resp> {
 }
 
 async fn zmq_send(stream: &mut StreamType, buf: &[u8]) -> Result<(), ZmqError> {
-    let header = buf.len().to_be_bytes();
+    let send_header_len =
+        u64::try_from(buf.len()).map_err(|e| ZmqError::ConversionError(e.to_string()))?; // Convert the send header_bytes to u64 type
+    let header = send_header_len.to_be_bytes();
     match stream {
         StreamType::TcpStream(tcp_st) => {
             tcp_st
@@ -119,39 +121,43 @@ async fn zmq_receive(stream: &mut StreamType, buf: &mut [u8]) -> Result<usize, Z
                 .read_exact(&mut header_bytes)
                 .await
                 .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
-            let header = usize::from_be_bytes(header_bytes);
-            tracing::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header}");
-            if buf.len() < header {
+            let receive_header_len = u64::from_be_bytes(header_bytes); // Convert from the received header_bytes to u64 type
+            let header_len = usize::try_from(receive_header_len)
+                .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+            tracing::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header_len}");
+            if buf.len() < header_len {
                 return Err(ZmqError::ReceiveError(format!(
-                    "Receive data len: {header} will not fit buffer of len: {}",
+                    "Receive data len: {header_len} will not fit buffer of len: {}",
                     buf.len()
                 )));
             }
             tcp_st
-                .read_exact(&mut buf[..header])
+                .read_exact(&mut buf[..header_len])
                 .await
                 .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
-            Ok(header)
+            Ok(header_len)
         }
         StreamType::UnixStream(unix_st) => {
             unix_st
                 .read_exact(&mut header_bytes)
                 .await
                 .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
-            let header = usize::from_be_bytes(header_bytes);
-            tracing::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header}");
-            if buf.len() < header {
+            let receive_header_len = u64::from_be_bytes(header_bytes); // Convert from received header_bytes to u64 type
+            let header_len = usize::try_from(receive_header_len)
+                .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+            tracing::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header_len}");
+            if buf.len() < header_len {
                 return Err(ZmqError::ReceiveError(format!(
-                    "Receive data len: {header} will not fit buffer of len: {}",
+                    "Receive data len: {header_len} will not fit buffer of len: {}",
                     buf.len()
                 )));
             }
             unix_st
-                .read_exact(&mut buf[..header])
+                .read_exact(&mut buf[..header_len])
                 .await
                 .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
 
-            Ok(header)
+            Ok(header_len)
         }
     }
 }
