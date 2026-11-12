@@ -32,11 +32,6 @@ impl<Operation: Send + Sync> CommunicationTrait<Operation> for Tcp {
         Ok(ListenerType::TcpListener(listener))
     }
 
-    /// Nothing to cleanup for TCP
-    async fn unbind(&self) -> Result<(), ZmqError> {
-        Ok(())
-    }
-
     async fn connect(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
         let stream = TcpStream::connect(&self.address)
             .await

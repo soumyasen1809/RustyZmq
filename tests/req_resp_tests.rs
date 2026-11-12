@@ -94,7 +94,7 @@ async fn send_receive_tcp() -> Result<(), ZmqError> {
         .await;
     assert!(result.is_err()); // Client should send back error
 
-    zmq_unbind::<Req>(&tcp_addr).await?;
+    zmq_unbind::<Req>(listener_type).await?;
 
     Ok(())
 }
@@ -179,7 +179,7 @@ async fn send_receive_ipc() -> Result<(), ZmqError> {
         .await;
     assert!(result.is_err()); // Client should send back error
 
-    zmq_unbind::<Req>(&ipc_addr).await?;
+    zmq_unbind::<Req>(listener_type).await?;
 
     Ok(())
 }

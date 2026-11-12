@@ -3,6 +3,7 @@ use crate::{
     zmq_error::ZmqError,
     zmq_socket::ZmqSocket,
 };
+use tokio::net::unix::SocketAddr;
 
 #[derive(Debug)]
 pub enum ListenerType {
@@ -55,6 +56,31 @@ impl ListenerType {
                 Err(ZmqError::SocketTypeError(
                     "Local Address not possible for UnixIpcListener".to_string(),
                 ))
+            }
+        }
+    }
+
+    pub(crate) async fn unbind(self) -> Result<(), ZmqError> {
+        match self {
+            ListenerType::TcpListener(tcp_ln) => {
+                drop(tcp_ln);
+                Ok(())
+            }
+            ListenerType::UnixIpcListener(ipc_ln) => {
+                let sock_address = ipc_ln
+                    .local_addr()
+                    .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+                if let Some(path) = SocketAddr::as_pathname(&sock_address) {
+                    tokio::fs::remove_file(path)
+                        .await
+                        .map_err(|e| ZmqError::BindError(e.to_string()))?;
+                    drop(ipc_ln);
+                    Ok(())
+                } else {
+                    Err(ZmqError::BindError(
+                        "No sock file found for IPC to remove".to_string(),
+                    ))
+                }
             }
         }
     }

@@ -43,19 +43,6 @@ impl<Operation: Send + Sync> CommunicationTrait<Operation> for Ipc {
         Ok(ListenerType::UnixIpcListener(listener))
     }
 
-    /// Delete the sock file
-    async fn unbind(&self) -> Result<(), ZmqError> {
-        if let Some(path) = SocketAddr::as_pathname(&self.sock_address) {
-            tokio::fs::remove_file(path)
-                .await
-                .map_err(|e| ZmqError::BindError(e.to_string()))
-        } else {
-            Err(ZmqError::BindError(
-                "No sock file found for IPC to remove".to_string(),
-            ))
-        }
-    }
-
     async fn connect(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
         let stream = UnixStream::connect_addr(&self.sock_address)
             .await

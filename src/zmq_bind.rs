@@ -16,7 +16,6 @@ pub async fn zmq_bind<Operation: Send + Sync>(
     Ok(listener)
 }
 
-pub async fn zmq_unbind<Operation: Send + Sync>(address: &impl AsRef<str>) -> Result<(), ZmqError> {
-    let comm_typ = parse_address::<Operation>(address)?;
-    comm_typ.unbind().await
+pub async fn zmq_unbind<Operation: Send + Sync>(listener: ListenerType) -> Result<(), ZmqError> {
+    listener.unbind().await
 }
