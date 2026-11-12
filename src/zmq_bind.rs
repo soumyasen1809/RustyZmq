@@ -16,6 +16,6 @@ pub async fn zmq_bind<Operation: Send + Sync>(
     Ok(listener)
 }
 
-pub async fn zmq_unbind<Operation: Send + Sync>(listener: ListenerType) -> Result<(), ZmqError> {
+pub async fn zmq_unbind(listener: ListenerType) -> Result<(), ZmqError> {
     listener.unbind().await
 }

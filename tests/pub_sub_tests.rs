@@ -108,7 +108,7 @@ async fn pub_sub_tcp_socket() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
     assert_eq!(msg_buf, None);
 
-    zmq_unbind::<Pub>(listener_type).await?;
+    zmq_unbind(listener_type).await?;
 
     Ok(())
 }
@@ -205,7 +205,7 @@ async fn pub_sub_ipc_socket() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
     assert_eq!(msg_buf, None);
 
-    zmq_unbind::<Pub>(listener_type).await?;
+    zmq_unbind(listener_type).await?;
 
     Ok(())
 }
@@ -288,7 +288,7 @@ async fn pub_sub_tcp_concurrent() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
     assert_eq!(msg_buf, None);
 
-    zmq_unbind::<Pub>(
+    zmq_unbind(
         Arc::into_inner(listener_type)
             .ok_or(ZmqError::BindError("Listener type not present".to_string()))?,
     )
@@ -375,7 +375,7 @@ async fn pub_sub_ipc_concurrent() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received after removal: {msg_buf:#?}");
     assert_eq!(msg_buf, None);
 
-    zmq_unbind::<Pub>(
+    zmq_unbind(
         Arc::into_inner(listener_type)
             .ok_or(ZmqError::BindError("Listener type not present".to_string()))?,
     )

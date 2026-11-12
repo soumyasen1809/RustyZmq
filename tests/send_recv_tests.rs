@@ -46,7 +46,7 @@ async fn send_receive_tcp() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello");
 
-    zmq_unbind::<PointSend>(listener_type).await?;
+    zmq_unbind(listener_type).await?;
 
     Ok(())
 }
@@ -83,7 +83,7 @@ async fn send_receive_ipc() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello");
 
-    zmq_unbind::<PointSend>(listener_type).await?;
+    zmq_unbind(listener_type).await?;
 
     Ok(())
 }

@@ -101,7 +101,7 @@ async fn push_pull_tcp_socket() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello4");
 
-    zmq_unbind::<Push>(listener_type).await?;
+    zmq_unbind(listener_type).await?;
 
     Ok(())
 }
@@ -186,7 +186,7 @@ async fn push_pull_ipc_socket() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello4");
 
-    zmq_unbind::<Push>(listener_type).await?;
+    zmq_unbind(listener_type).await?;
 
     Ok(())
 }
