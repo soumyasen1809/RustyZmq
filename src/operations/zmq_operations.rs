@@ -3,8 +3,6 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
 
-const DEFAULT_TIMEOUT_DURATION: Duration = Duration::from_secs(u64::MAX); // Equivalent to no timeout
-
 #[derive(Debug)]
 pub struct PointSend;
 
@@ -108,11 +106,12 @@ async fn zmq_send(
 ) -> Result<(), ZmqError> {
     let cancel_token = CancellationToken::new();
     let cancel_token_clone = cancel_token.clone();
-    let timeout = timeout.unwrap_or(DEFAULT_TIMEOUT_DURATION);
 
     let timer_handle = tokio::spawn(async move {
-        tokio::time::sleep(timeout).await;
-        cancel_token.cancel();
+        if timeout.is_some() {
+            tokio::time::sleep(timeout.unwrap_or_default()).await;
+            cancel_token.cancel();
+        }
     });
 
     let send_header_len =
@@ -121,7 +120,7 @@ async fn zmq_send(
 
     let send_result = tokio::select! {
             _ = cancel_token_clone.cancelled() => {
-                Err(ZmqError::Timeout(timeout))
+                Err(ZmqError::Timeout(timeout.unwrap_or_default()))
             }
             write_result = async {
                 match stream {
@@ -161,17 +160,18 @@ async fn zmq_receive(
 ) -> Result<usize, ZmqError> {
     let cancel_token = CancellationToken::new();
     let cancel_token_clone = cancel_token.clone();
-    let timeout = timeout.unwrap_or(DEFAULT_TIMEOUT_DURATION);
 
     let timer_handle = tokio::spawn(async move {
-        tokio::time::sleep(timeout).await;
-        cancel_token.cancel();
+        if timeout.is_some() {
+            tokio::time::sleep(timeout.unwrap_or_default()).await;
+            cancel_token.cancel();
+        }
     });
 
     let mut header_bytes = [0_u8; 8];
     let recv_result = tokio::select! {
             _ = cancel_token_clone.cancelled() => {
-                Err(ZmqError::Timeout(timeout))
+                Err(ZmqError::Timeout(timeout.unwrap_or_default()))
             }
             read_result = async {
                 match stream {
