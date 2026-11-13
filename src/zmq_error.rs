@@ -32,6 +32,9 @@ pub enum ZmqError {
     #[error("Found socket type {0:#?} instead of IPC/TCP")]
     SocketTypeError(String),
 
+    #[error("Timeout detected with Duration: {0:#?}")]
+    Timeout(std::time::Duration),
+
     #[error(transparent)]
     JoinHandleError(tokio::task::JoinError),
 

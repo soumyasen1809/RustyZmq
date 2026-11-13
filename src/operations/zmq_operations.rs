@@ -129,9 +129,7 @@ async fn zmq_receive(stream: &mut StreamType, buf: &mut [u8]) -> Result<usize, Z
     let mut header_bytes = [0_u8; 8];
     tokio::select! {
             _ = cancel_token_clone.cancelled() => {
-                Err(ZmqError::ReceiveError(format!(
-                    "Receive timed out after {DEFAULT_TIMEOUT_DURATION:?}"
-                )))
+                Err(ZmqError::Timeout(DEFAULT_TIMEOUT_DURATION))
             }
             read_result = async {
                 match stream {
