@@ -3,7 +3,7 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
 
-const DEFAULT_TIMEOUT_DURATION: Duration = Duration::from_secs(1);
+const DEFAULT_TIMEOUT_DURATION: Duration = Duration::from_secs(u64::MAX); // Equivalent to no timeout
 
 #[derive(Debug)]
 pub struct PointSend;
@@ -31,70 +31,87 @@ pub struct Resp;
 
 impl ZmqSocket<PointSend> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        zmq_send(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().send_timeout();
+        zmq_send(self.stream_mut(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<PointReceive> {
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        zmq_receive(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().receive_timeout();
+        zmq_receive(self.stream_mut(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Push> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        zmq_send(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().send_timeout();
+        zmq_send(self.stream_mut(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Pull> {
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        zmq_receive(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().receive_timeout();
+        zmq_receive(self.stream_mut(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Pub> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        zmq_send(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().send_timeout();
+        zmq_send(self.stream_mut(), buf, timeout).await
     }
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        zmq_receive(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().receive_timeout();
+        zmq_receive(self.stream_mut(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Sub> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        zmq_send(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().send_timeout();
+        zmq_send(self.stream_mut(), buf, timeout).await
     }
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        zmq_receive(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().receive_timeout();
+        zmq_receive(self.stream_mut(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Req> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        zmq_send(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().send_timeout();
+        zmq_send(self.stream_mut(), buf, timeout).await
     }
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        zmq_receive(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().receive_timeout();
+        zmq_receive(self.stream_mut(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Resp> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
-        zmq_send(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().send_timeout();
+        zmq_send(self.stream_mut(), buf, timeout).await
     }
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
-        zmq_receive(self.stream_mut(), buf).await
+        let timeout = self.socket_timeout().receive_timeout();
+        zmq_receive(self.stream_mut(), buf, timeout).await
     }
 }
 
-async fn zmq_send(stream: &mut StreamType, buf: &[u8]) -> Result<(), ZmqError> {
+async fn zmq_send(
+    stream: &mut StreamType,
+    buf: &[u8],
+    timeout: Option<Duration>,
+) -> Result<(), ZmqError> {
     let cancel_token = CancellationToken::new();
     let cancel_token_clone = cancel_token.clone();
+    let timeout = timeout.unwrap_or(DEFAULT_TIMEOUT_DURATION);
 
     tokio::spawn(async move {
-        tokio::time::sleep(DEFAULT_TIMEOUT_DURATION).await;
+        tokio::time::sleep(timeout).await;
         cancel_token.cancel();
     });
 
@@ -104,7 +121,7 @@ async fn zmq_send(stream: &mut StreamType, buf: &[u8]) -> Result<(), ZmqError> {
 
     tokio::select! {
             _ = cancel_token_clone.cancelled() => {
-                Err(ZmqError::Timeout(DEFAULT_TIMEOUT_DURATION))
+                Err(ZmqError::Timeout(timeout))
             }
             write_result = async {
                 match stream {
@@ -133,19 +150,24 @@ async fn zmq_send(stream: &mut StreamType, buf: &[u8]) -> Result<(), ZmqError> {
     }
 }
 
-async fn zmq_receive(stream: &mut StreamType, buf: &mut [u8]) -> Result<usize, ZmqError> {
+async fn zmq_receive(
+    stream: &mut StreamType,
+    buf: &mut [u8],
+    timeout: Option<Duration>,
+) -> Result<usize, ZmqError> {
     let cancel_token = CancellationToken::new();
     let cancel_token_clone = cancel_token.clone();
+    let timeout = timeout.unwrap_or(DEFAULT_TIMEOUT_DURATION);
 
     tokio::spawn(async move {
-        tokio::time::sleep(DEFAULT_TIMEOUT_DURATION).await;
+        tokio::time::sleep(timeout).await;
         cancel_token.cancel();
     });
 
     let mut header_bytes = [0_u8; 8];
     tokio::select! {
             _ = cancel_token_clone.cancelled() => {
-                Err(ZmqError::Timeout(DEFAULT_TIMEOUT_DURATION))
+                Err(ZmqError::Timeout(timeout))
             }
             read_result = async {
                 match stream {
