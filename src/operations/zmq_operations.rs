@@ -90,30 +90,46 @@ impl ZmqSocket<Resp> {
 }
 
 async fn zmq_send(stream: &mut StreamType, buf: &[u8]) -> Result<(), ZmqError> {
+    let cancel_token = CancellationToken::new();
+    let cancel_token_clone = cancel_token.clone();
+
+    tokio::spawn(async move {
+        tokio::time::sleep(DEFAULT_TIMEOUT_DURATION).await;
+        cancel_token.cancel();
+    });
+
     let send_header_len =
         u64::try_from(buf.len()).map_err(|e| ZmqError::ConversionError(e.to_string()))?; // Convert the send header_bytes to u64 type
     let header = send_header_len.to_be_bytes();
-    match stream {
-        StreamType::TcpStream(tcp_st) => {
-            tcp_st
-                .write_all(&header)
-                .await
-                .map_err(|e| ZmqError::SendError(e.to_string()))?;
-            tcp_st
-                .write_all(buf)
-                .await
-                .map_err(|e| ZmqError::SendError(e.to_string()))
-        }
-        StreamType::UnixStream(unix_st) => {
-            unix_st
-                .write_all(&header)
-                .await
-                .map_err(|e| ZmqError::SendError(e.to_string()))?;
-            unix_st
-                .write_all(buf)
-                .await
-                .map_err(|e| ZmqError::SendError(e.to_string()))
-        }
+
+    tokio::select! {
+            _ = cancel_token_clone.cancelled() => {
+                Err(ZmqError::Timeout(DEFAULT_TIMEOUT_DURATION))
+            }
+            write_result = async {
+                match stream {
+                    StreamType::TcpStream(tcp_st) => {
+                        tcp_st
+                            .write_all(&header)
+                            .await
+                            .map_err(|e| ZmqError::SendError(e.to_string()))?;
+                        tcp_st
+                            .write_all(buf)
+                            .await
+                            .map_err(|e| ZmqError::SendError(e.to_string()))
+                    }
+                    StreamType::UnixStream(unix_st) => {
+                        unix_st
+                            .write_all(&header)
+                            .await
+                            .map_err(|e| ZmqError::SendError(e.to_string()))?;
+                        unix_st
+                            .write_all(buf)
+                            .await
+                            .map_err(|e| ZmqError::SendError(e.to_string()))
+                    }
+                }
+            } => write_result
     }
 }
 
