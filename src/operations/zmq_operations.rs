@@ -110,7 +110,7 @@ async fn zmq_send(
     let cancel_token_clone = cancel_token.clone();
     let timeout = timeout.unwrap_or(DEFAULT_TIMEOUT_DURATION);
 
-    tokio::spawn(async move {
+    let timer_handle = tokio::spawn(async move {
         tokio::time::sleep(timeout).await;
         cancel_token.cancel();
     });
@@ -119,7 +119,7 @@ async fn zmq_send(
         u64::try_from(buf.len()).map_err(|e| ZmqError::ConversionError(e.to_string()))?; // Convert the send header_bytes to u64 type
     let header = send_header_len.to_be_bytes();
 
-    tokio::select! {
+    let send_result = tokio::select! {
             _ = cancel_token_clone.cancelled() => {
                 Err(ZmqError::Timeout(timeout))
             }
@@ -147,7 +147,11 @@ async fn zmq_send(
                     }
                 }
             } => write_result
-    }
+    };
+
+    timer_handle.abort();
+
+    send_result
 }
 
 async fn zmq_receive(
@@ -159,13 +163,13 @@ async fn zmq_receive(
     let cancel_token_clone = cancel_token.clone();
     let timeout = timeout.unwrap_or(DEFAULT_TIMEOUT_DURATION);
 
-    tokio::spawn(async move {
+    let timer_handle = tokio::spawn(async move {
         tokio::time::sleep(timeout).await;
         cancel_token.cancel();
     });
 
     let mut header_bytes = [0_u8; 8];
-    tokio::select! {
+    let recv_result = tokio::select! {
             _ = cancel_token_clone.cancelled() => {
                 Err(ZmqError::Timeout(timeout))
             }
@@ -215,5 +219,9 @@ async fn zmq_receive(
                         Ok(header_len)
                     }
             }} => read_result
-    }
+    };
+
+    timer_handle.abort();
+
+    recv_result
 }
