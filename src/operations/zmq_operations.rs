@@ -1,5 +1,9 @@
 use crate::{socket_types::stream::StreamType, zmq_error::ZmqError, zmq_socket::ZmqSocket};
+use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio_util::sync::CancellationToken;
+
+const DEFAULT_TIMEOUT_DURATION: Duration = Duration::from_secs(1);
 
 #[derive(Debug)]
 pub struct PointSend;
@@ -114,50 +118,66 @@ async fn zmq_send(stream: &mut StreamType, buf: &[u8]) -> Result<(), ZmqError> {
 }
 
 async fn zmq_receive(stream: &mut StreamType, buf: &mut [u8]) -> Result<usize, ZmqError> {
-    let mut header_bytes = [0_u8; 8];
-    match stream {
-        StreamType::TcpStream(tcp_st) => {
-            tcp_st
-                .read_exact(&mut header_bytes)
-                .await
-                .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
-            let receive_header_len = u64::from_be_bytes(header_bytes); // Convert from the received header_bytes to u64 type
-            let header_len = usize::try_from(receive_header_len)
-                .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-            tracing::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header_len}");
-            if buf.len() < header_len {
-                return Err(ZmqError::ReceiveError(format!(
-                    "Receive data len: {header_len} will not fit buffer of len: {}",
-                    buf.len()
-                )));
-            }
-            tcp_st
-                .read_exact(&mut buf[..header_len])
-                .await
-                .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
-            Ok(header_len)
-        }
-        StreamType::UnixStream(unix_st) => {
-            unix_st
-                .read_exact(&mut header_bytes)
-                .await
-                .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
-            let receive_header_len = u64::from_be_bytes(header_bytes); // Convert from received header_bytes to u64 type
-            let header_len = usize::try_from(receive_header_len)
-                .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-            tracing::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header_len}");
-            if buf.len() < header_len {
-                return Err(ZmqError::ReceiveError(format!(
-                    "Receive data len: {header_len} will not fit buffer of len: {}",
-                    buf.len()
-                )));
-            }
-            unix_st
-                .read_exact(&mut buf[..header_len])
-                .await
-                .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
+    let cancel_token = CancellationToken::new();
+    let cancel_token_clone = cancel_token.clone();
 
-            Ok(header_len)
-        }
+    tokio::spawn(async move {
+        tokio::time::sleep(DEFAULT_TIMEOUT_DURATION).await;
+        cancel_token.cancel();
+    });
+
+    let mut header_bytes = [0_u8; 8];
+    tokio::select! {
+            _ = cancel_token_clone.cancelled() => {
+                Err(ZmqError::ReceiveError(format!(
+                    "Receive timed out after {DEFAULT_TIMEOUT_DURATION:?}"
+                )))
+            }
+            read_result = async {
+                match stream {
+                    StreamType::TcpStream(tcp_st) => {
+                        tcp_st
+                            .read_exact(&mut header_bytes)
+                            .await
+                            .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
+                        let receive_header_len = u64::from_be_bytes(header_bytes); // Convert from the received header_bytes to u64 type
+                        let header_len = usize::try_from(receive_header_len)
+                            .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+                        tracing::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header_len}");
+                        if buf.len() < header_len {
+                            return Err(ZmqError::ReceiveError(format!(
+                                "Receive data len: {header_len} will not fit buffer of len: {}",
+                                buf.len()
+                            )));
+                        }
+                        tcp_st
+                            .read_exact(&mut buf[..header_len])
+                            .await
+                            .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
+                        Ok(header_len)
+                    }
+                    StreamType::UnixStream(unix_st) => {
+                        unix_st
+                            .read_exact(&mut header_bytes)
+                            .await
+                            .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
+                        let receive_header_len = u64::from_be_bytes(header_bytes); // Convert from received header_bytes to u64 type
+                        let header_len = usize::try_from(receive_header_len)
+                            .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+                        tracing::debug!("[ZMQ RECEIVE]: Incoming payload of len: {header_len}");
+                        if buf.len() < header_len {
+                            return Err(ZmqError::ReceiveError(format!(
+                                "Receive data len: {header_len} will not fit buffer of len: {}",
+                                buf.len()
+                            )));
+                        }
+                        unix_st
+                            .read_exact(&mut buf[..header_len])
+                            .await
+                            .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
+
+                        Ok(header_len)
+                    }
+            }} => read_result
     }
 }
