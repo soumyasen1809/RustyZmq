@@ -1,4 +1,6 @@
-pub(crate) mod generator;
+pub(crate) mod sock_types;
+
+mod generator;
 
 pub(crate) mod diagnostics {
     use std::{error::Error, sync::Once};

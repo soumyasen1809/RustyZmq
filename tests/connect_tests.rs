@@ -2,7 +2,7 @@ mod common;
 
 use crate::common::{
     diagnostics::init_logging,
-    generator::{test_ipc_address, test_tcp_address},
+    sock_types::{TestCommTypes, TestIpc, TestTcp},
 };
 use rusty_zmq::{
     operations::zmq_operations::{Pull, Push},
@@ -11,20 +11,19 @@ use rusty_zmq::{
     zmq_error::ZmqError,
 };
 
-#[tokio::test]
-async fn connect_tcp_address() -> Result<(), ZmqError> {
+async fn connect_comm_address<T: TestCommTypes>() -> Result<(), ZmqError> {
     init_logging();
 
-    let tcp_addr = test_tcp_address();
-    tracing::debug!("{tcp_addr:#?}");
+    let (_tmp_dir, addr) = T::test_address()?;
+    tracing::debug!("{addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<Push>(&tcp_addr).await?;
+    let listener_type = zmq_bind::<Push>(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Pull>(&tcp_addr).await?;
+    let zmq_sock_client = zmq_connect::<Pull>(&addr).await?;
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
-    assert!(tcp_addr.contains(&zmq_sock_client.socket_addr().address()?));
+    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
 
     let zmq_sock_server = listener_type.zmq_accept::<Push>().await?;
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
@@ -35,24 +34,11 @@ async fn connect_tcp_address() -> Result<(), ZmqError> {
 }
 
 #[tokio::test]
-async fn connect_ipc_address() -> Result<(), ZmqError> {
-    init_logging();
+async fn test_connect_tcp_address() -> Result<(), ZmqError> {
+    connect_comm_address::<TestTcp>().await
+}
 
-    let (_dir, ipc_addr) = test_ipc_address()?;
-    tracing::debug!("{ipc_addr:#?}");
-
-    // Server
-    let listener_type = zmq_bind::<Push>(&ipc_addr).await?;
-
-    // Client
-    let zmq_sock_client = zmq_connect::<Pull>(&ipc_addr).await?;
-    tracing::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
-    assert!(ipc_addr.contains(&zmq_sock_client.socket_addr().address()?));
-
-    let zmq_sock_server = listener_type.zmq_accept::<Push>().await?;
-    tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
-
-    zmq_unbind(listener_type).await?;
-
-    Ok(())
+#[tokio::test]
+async fn test_connect_ipc_address() -> Result<(), ZmqError> {
+    connect_comm_address::<TestIpc>().await
 }
