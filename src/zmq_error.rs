@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-#[derive(Error, Debug)]
+#[derive(Error, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ZmqError {
     #[error("Unable to bind: {0:#?}")]
     BindError(String),
@@ -32,8 +32,11 @@ pub enum ZmqError {
     #[error("Found socket type {0:#?} instead of IPC/TCP")]
     SocketTypeError(String),
 
-    #[error(transparent)]
-    JoinHandleError(tokio::task::JoinError),
+    #[error("Timeout detected with Duration: {0:#?}")]
+    Timeout(std::time::Duration),
+
+    #[error("Unable to join tokio handle: {0:#?}")]
+    JoinHandleError(String),
 
     #[error("TempDir error: {0:#?}")]
     TempDirError(String),

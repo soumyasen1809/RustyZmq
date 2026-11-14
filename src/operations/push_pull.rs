@@ -16,7 +16,7 @@ use std::{
 use tokio::sync::mpsc;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
-const CHANNEL_BUFFER: usize = 1024;
+const CHANNEL_BUFFER: usize = 10;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ClientId(usize);

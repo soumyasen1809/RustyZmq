@@ -14,6 +14,7 @@ use std::{
 use tokio::sync::Mutex;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
+const BUFFER_CAPACITY: usize = 1024;
 
 type Topic = String;
 type SubscriberMap = HashMap<Topic, Vec<(SubscriberId, Arc<Mutex<ZmqSocket<Pub>>>)>>;
@@ -54,7 +55,7 @@ impl ZmqPublisherSocket {
                 .iter_mut()
                 .position(|(id, _)| id.clone() == subscriber_id)
             {
-                let mut buf = [0u8; 1024];
+                let mut buf = [0u8; BUFFER_CAPACITY];
                 {
                     let mut guard = subs
                         .get_mut(index)
@@ -98,7 +99,8 @@ impl ZmqPublisherSocket {
             }
 
             for h in publish_handles {
-                h.await.map_err(ZmqError::JoinHandleError)??;
+                h.await
+                    .map_err(|e| ZmqError::JoinHandleError(e.to_string()))??;
             }
         }
 
@@ -106,7 +108,7 @@ impl ZmqPublisherSocket {
     }
 
     async fn get_topic(&mut self, subscriber: &mut ZmqSocket<Pub>) -> Result<String, ZmqError> {
-        let mut buf = [0u8; 1024];
+        let mut buf = [0u8; BUFFER_CAPACITY];
         let topic_bytes = subscriber.zmq_receive(&mut buf).await?;
         if topic_bytes < 4 {
             return Err(ZmqError::ReceiveError(

@@ -1,10 +1,13 @@
-use crate::socket_types::{address::SocketAddrType, stream::StreamType};
-use std::marker::PhantomData;
+use crate::socket_types::{
+    address::SocketAddrType, socket_timeout::SocketTimeout, stream::StreamType,
+};
+use std::{marker::PhantomData, time::Duration};
 
 #[derive(Debug)]
 pub struct ZmqSocket<Operation> {
     stream: StreamType,
     socket_addr: SocketAddrType,
+    socket_timeout: SocketTimeout,
     _operation: PhantomData<Operation>,
 }
 
@@ -13,16 +16,29 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
         Self {
             stream,
             socket_addr,
+            socket_timeout: SocketTimeout::new(),
             _operation: PhantomData,
         }
     }
 
-    pub fn stream_mut(&mut self) -> &mut StreamType {
+    pub fn socket_addr(&self) -> &SocketAddrType {
+        &self.socket_addr
+    }
+
+    pub fn set_send_timeout(&mut self, timeout: Duration) {
+        self.socket_timeout.set_send_timeout(timeout);
+    }
+
+    pub fn set_receive_timeout(&mut self, timeout: Duration) {
+        self.socket_timeout.set_receive_timeout(timeout);
+    }
+
+    pub(crate) fn stream_mut(&mut self) -> &mut StreamType {
         &mut self.stream
     }
 
-    pub fn socket_addr(&self) -> &SocketAddrType {
-        &self.socket_addr
+    pub(crate) fn socket_timeout(&self) -> SocketTimeout {
+        self.socket_timeout.clone()
     }
 }
 
