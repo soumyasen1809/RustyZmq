@@ -99,7 +99,8 @@ impl ZmqPublisherSocket {
             }
 
             for h in publish_handles {
-                h.await.map_err(ZmqError::JoinHandleError)??;
+                h.await
+                    .map_err(|e| ZmqError::JoinHandleError(e.to_string()))??;
             }
         }
 

@@ -266,7 +266,9 @@ async fn pub_sub_tcp_concurrent() -> Result<(), ZmqError> {
 
     let mut completed_subscribers = Vec::with_capacity(NUM_TEST_CLIENTS);
     for h in all_handles {
-        let val = h.await.map_err(ZmqError::JoinHandleError)??;
+        let val = h
+            .await
+            .map_err(|e| ZmqError::JoinHandleError(e.to_string()))??;
         completed_subscribers.push(val);
     }
 
@@ -353,7 +355,9 @@ async fn pub_sub_ipc_concurrent() -> Result<(), ZmqError> {
 
     let mut completed_subscribers = Vec::with_capacity(NUM_TEST_CLIENTS);
     for h in all_handles {
-        let val = h.await.map_err(ZmqError::JoinHandleError)??;
+        let val = h
+            .await
+            .map_err(|e| ZmqError::JoinHandleError(e.to_string()))??;
         completed_subscribers.push(val);
     }
 
