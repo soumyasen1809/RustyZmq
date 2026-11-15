@@ -14,14 +14,12 @@ An asynchronous messaging library written in Rust, inspired by ZeroMQ.
 [actions-badge]: https://github.com/soumyasen1809/RustyZmq/actions/workflows/rust.yml/badge.svg?branch=main
 [actions-url]: https://github.com/soumyasen1809/RustyZmq/actions/workflows/rust.yml?query=branch%3Amain
 [release-badge]: https://img.shields.io/github/v/release/soumyasen1809/RustyZmq?display_name=tag&include_prereleases&sort=semver
-[release-url]: https://github.com/soumyasen1809/RustyZmq/releases
+[release-url]: https://github.com/soumyasen1809/RustyZmq/releases/latest
 
 
 RustyZmq provides communication patterns on top of TCP and Unix domain sockets, using Tokio for asynchronous I/O and concurrency.
 
-**RustyZmq is an alternative to ZeroMQ, not a reimplementation or a wire-compatible replacement.** It uses its own message framing and transport implementation.
-
-> Current release: `0.1.0-alpha`
+**RustyZmq is a basic alternative to ZeroMQ, not a reimplementation or a wire-compatible replacement.** It uses its own message framing and transport implementation.
 
 ## Features
 
@@ -267,7 +265,7 @@ For local development in another Rust project, add RustyZmq as a path dependency
 
 ```toml
 [dependencies]
-rusty_zmq = { git = "https://github.com/soumyasen1809/RustyZmq", tag = "v1.0.0" }
+rusty_zmq = { git = "https://github.com/soumyasen1809/RustyZmq", tag = "v-1.0.0" }
 tokio = { version = "1", features = ["full"] }
 ```
 
