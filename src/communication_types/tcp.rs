@@ -42,6 +42,7 @@ impl<Operation: Send + Sync> CommunicationTrait<Operation> for Tcp {
         Ok(ZmqSocket::new(
             StreamType::TcpStream(stream),
             SocketAddrType::TcpSockAddr(addr),
-        ))
+        )
+        .await)
     }
 }

@@ -24,7 +24,7 @@ pub struct ZmqSocket<Operation> {
 }
 
 impl<Operation: Send + Sync> ZmqSocket<Operation> {
-    pub fn new(stream: StreamType, socket_addr: SocketAddrType) -> Self {
+    pub async fn new(stream: StreamType, socket_addr: SocketAddrType) -> Self {
         // | `send_stream_tx` | `ZmqSocket` | Sends outgoing messages into the channel. |
         // | `send_stream_rx` | Connection task | Receives outgoing messages from the channel. |
         let (send_stream_tx, send_stream_rx) = mpsc::channel(10);
@@ -33,7 +33,9 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
         // | `recv_stream_rx` | `ZmqSocket` | Receives messages from the channel. |
         let (recv_stream_tx, recv_stream_rx) = mpsc::channel(10);
 
-        tokio::spawn(async move { handle_stream_data(stream, send_stream_rx, recv_stream_tx) });
+        tokio::spawn(
+            async move { handle_stream_data(stream, send_stream_rx, recv_stream_tx).await },
+        );
 
         Self {
             send_stream_tx,
@@ -195,7 +197,7 @@ mod tests {
         let server_sock = listener.zmq_accept::<PointSend>().await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
-        let request = "Ping";
+        let request = "Hola";
         point_server_sock.zmq_send(request.as_bytes()).await?;
 
         let mut buf = [0_u8; 1024];
@@ -224,7 +226,7 @@ mod tests {
         let server_sock = listener.zmq_accept::<PointSend>().await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
-        let request = "Ping";
+        let request = "Hola";
         point_server_sock.zmq_send(request.as_bytes()).await?;
 
         let mut buf = [0_u8; 1024];

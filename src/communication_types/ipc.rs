@@ -55,6 +55,7 @@ impl<Operation: Send + Sync> CommunicationTrait<Operation> for Ipc {
         Ok(ZmqSocket::new(
             StreamType::UnixStream(stream),
             SocketAddrType::UnixSockAddr(addr),
-        ))
+        )
+        .await)
     }
 }

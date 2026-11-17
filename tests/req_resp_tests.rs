@@ -34,7 +34,7 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let mut point_server_sock = ZmqRequestSocket::new(zmq_sock_server);
 
     // Server send message
-    let send_msg_buf = "Ping";
+    let send_msg_buf = "Hola";
     point_server_sock
         .zmq_request(send_msg_buf.as_bytes())
         .await?;
@@ -45,10 +45,10 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
     tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
-    assert_eq!(msg_buf, "Ping");
+    assert_eq!(msg_buf, "Hola");
 
     // Client send response back
-    let send_msg_buf = "Pong";
+    let send_msg_buf = "Heyo";
     point_client_sock
         .zmq_response(send_msg_buf.as_bytes())
         .await?;
@@ -59,7 +59,7 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
     tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
-    assert_eq!(msg_buf, "Pong");
+    assert_eq!(msg_buf, "Heyo");
 
     // Server send message
     let send_msg_buf = "Ping1";

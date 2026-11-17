@@ -40,7 +40,7 @@ impl ListenerType {
             }
         };
 
-        Ok(ZmqSocket::new(stream, socket_addr))
+        Ok(ZmqSocket::new(stream, socket_addr).await)
     }
 
     pub fn local_addr(&self) -> Result<String, ZmqError> {
