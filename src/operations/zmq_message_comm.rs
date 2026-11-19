@@ -60,7 +60,11 @@ pub(crate) async fn zmq_receive(
             read_result = stream.recv() => {
                 match read_result {
                     Some(data) => {
-                        buf[..data.len()].copy_from_slice(&data);
+                        if data.len() > buf.len() {
+                            return Err(ZmqError::ReceiveError("Received message len can not fit biffer len}".to_string()));
+                        } else {
+                            buf[..data.len()].copy_from_slice(&data);
+                        }
                         Ok(data.len())
                     },
                     None => Err(ZmqError::ReceiveError("Channel closed".to_string())),
