@@ -35,6 +35,9 @@ pub enum ZmqError {
     #[error("Timeout detected with Duration: {0:#?}")]
     Timeout(std::time::Duration),
 
+    #[error("Heartbeat error received with reason: {0:#?}")]
+    HeartbeatError(String),
+
     #[error("Unable to join tokio handle: {0:#?}")]
     JoinHandleError(String),
 

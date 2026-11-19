@@ -3,6 +3,12 @@ use std::{sync::Arc, time::Duration};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+/// https://www.rfc-editor.org/info/rfc2812/#section-3.7.2
+/// The PING command is used to test the presence of an active client or
+/// server at the other end of the connection.
+/// When a PING message is received, the appropriate PONG message MUST be
+/// sent as reply to <server1> (server which sent the PING message out)
+/// as soon as possible.
 pub enum MessageType {
     HeartBeatPing,
     HeartBeatPong,

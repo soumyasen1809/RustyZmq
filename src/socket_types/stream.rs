@@ -3,7 +3,11 @@ use std::{sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     sync::mpsc,
+    time::Instant,
 };
+
+const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(2);
+const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(6);
 
 #[derive(Debug)]
 pub enum StreamType {
@@ -95,7 +99,8 @@ impl StreamType {
         recv_stream_tx: mpsc::Sender<Arc<[u8]>>,
     ) -> Result<(), ZmqError> {
         let (mut read_stream, mut write_steam) = self.split();
-        let mut heartbeat_interval = tokio::time::interval(Duration::from_secs(2));
+        let mut heartbeat_interval = tokio::time::interval(HEARTBEAT_INTERVAL);
+        let mut ping_send_instance = None;
         loop {
             tokio::select! {
                 // Application message from send_stream_rx:
@@ -123,7 +128,20 @@ impl StreamType {
                             write_message_type_data(MessageType::HeartBeatPong, &mut write_steam).await?;
                         },
                         MessageType::HeartBeatPong => {
-                            tracing::debug!("Received PONG!");
+                            // If Pong returns after the HEARTBEAT_THRESHOLD, then
+                            // mark connection as unresponsive
+                            let pong_recv_interval = Instant::now()
+                                - ping_send_instance.ok_or(ZmqError::HeartbeatError(
+                                    "Old heartbeat instant not found".to_string(),
+                                ))?;
+                            if pong_recv_interval > HEARTBEAT_TIMEOUT {
+                                tracing::error!("Heartbeat not received, disconnecting connection");
+                                return Err(ZmqError::ReceiveError(
+                                    "PONG not received within {HEARTBEAT_TIMEOUT:#?}".to_string(),
+                                ));
+                            } else {
+                                ping_send_instance = None;    // reset the value to the current instance
+                            }
                         },
                         MessageType::Data(d) => {
                             recv_stream_tx.send(d).await.map_err(|e| ZmqError::SendError(e.to_string()))?;
@@ -135,8 +153,16 @@ impl StreamType {
                 _ = heartbeat_interval.tick() => {
                     // Write to TCP - PING
                     write_message_type_data(MessageType::HeartBeatPing, &mut write_steam).await?;
+                    // Record the timestamp of receiving the ping
+                    ping_send_instance = Some(Instant::now());
                 },
-            }
+
+                // Sleep for Heartbeat threshold - If no heartbeat returns within this threshold, disconnect client
+                _ = tokio::time::sleep_until(ping_send_instance.unwrap_or(Instant::now()) + HEARTBEAT_TIMEOUT) => {
+                    return Err(ZmqError::ReceiveError(
+                        "PONG not received within {HEARTBEAT_TIMEOUT:#?}".to_string(),
+                    ));
+            }}
         }
     }
 }
@@ -147,8 +173,8 @@ where
 {
     let buf = match data {
         MessageType::Data(d) => d.to_vec(),
-        MessageType::HeartBeatPing => b"HeartBeatPing".to_vec(),
-        MessageType::HeartBeatPong => b"HeartBeatPong".to_vec(),
+        MessageType::HeartBeatPing => b"PING".to_vec(),
+        MessageType::HeartBeatPong => b"PONG".to_vec(),
     };
 
     let send_header_len =
@@ -191,8 +217,8 @@ where
     let msg_type = match str::from_utf8(&buf[..header_len])
         .map_err(|e| ZmqError::ConversionError(e.to_string()))?
     {
-        "HeartBeatPing" => MessageType::HeartBeatPing,
-        "HeartBeatPong" => MessageType::HeartBeatPong,
+        "PING" => MessageType::HeartBeatPing,
+        "PONG" => MessageType::HeartBeatPong,
         _ => MessageType::Data(Arc::from(&buf[..header_len])),
     };
 
