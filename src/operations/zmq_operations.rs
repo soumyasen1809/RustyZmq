@@ -33,61 +33,61 @@ pub struct Resp;
 impl ZmqSocket<PointSend> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
         let timeout = self.socket_timeout().send_timeout();
-        zmq_send(&self.send_stream_tx(), buf, timeout).await
+        zmq_send(self.send_stream_tx(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<PointReceive> {
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
         let timeout = self.socket_timeout().receive_timeout();
-        zmq_receive(&mut self.recv_stream_rx(), buf, timeout).await
+        zmq_receive(self.recv_stream_rx(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Push> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
         let timeout = self.socket_timeout().send_timeout();
-        zmq_send(&self.send_stream_tx(), buf, timeout).await
+        zmq_send(self.send_stream_tx(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Pull> {
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
         let timeout = self.socket_timeout().receive_timeout();
-        zmq_receive(&mut self.recv_stream_rx(), buf, timeout).await
+        zmq_receive(self.recv_stream_rx(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Pub> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
         let timeout = self.socket_timeout().send_timeout();
-        zmq_send(&self.send_stream_tx(), buf, timeout).await
+        zmq_send(self.send_stream_tx(), buf, timeout).await
     }
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
         let timeout = self.socket_timeout().receive_timeout();
-        zmq_receive(&mut self.recv_stream_rx(), buf, timeout).await
+        zmq_receive(self.recv_stream_rx(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Sub> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
         let timeout = self.socket_timeout().send_timeout();
-        zmq_send(&self.send_stream_tx(), buf, timeout).await
+        zmq_send(self.send_stream_tx(), buf, timeout).await
     }
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
         let timeout = self.socket_timeout().receive_timeout();
-        zmq_receive(&mut self.recv_stream_rx(), buf, timeout).await
+        zmq_receive(self.recv_stream_rx(), buf, timeout).await
     }
 }
 
 impl ZmqSocket<Req> {
     pub(crate) async fn zmq_send(&mut self, buf: &[u8]) -> Result<(), ZmqError> {
         let timeout = self.socket_timeout().send_timeout();
-        zmq_send(&self.send_stream_tx(), buf, timeout).await
+        zmq_send(self.send_stream_tx(), buf, timeout).await
     }
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
         let timeout = self.socket_timeout().receive_timeout();
-        zmq_receive(&mut self.recv_stream_rx(), buf, timeout).await
+        zmq_receive(self.recv_stream_rx(), buf, timeout).await
     }
 }
 
@@ -98,7 +98,7 @@ impl ZmqSocket<Resp> {
     }
     pub(crate) async fn zmq_receive(&mut self, buf: &mut [u8]) -> Result<usize, ZmqError> {
         let timeout = self.socket_timeout().receive_timeout();
-        zmq_receive(&mut self.recv_stream_rx(), buf, timeout).await
+        zmq_receive(self.recv_stream_rx(), buf, timeout).await
     }
 }
 
