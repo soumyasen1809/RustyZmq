@@ -101,6 +101,7 @@ impl StreamType {
         let (mut read_stream, mut write_steam) = self.split();
         let mut heartbeat_interval = tokio::time::interval(HEARTBEAT_INTERVAL);
         let mut ping_send_instance = None;
+
         loop {
             tokio::select! {
                 // Application message from send_stream_rx:

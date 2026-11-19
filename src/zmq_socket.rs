@@ -27,9 +27,12 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
         let (recv_stream_tx, recv_stream_rx) = mpsc::channel(STREAM_CHANNEL_BUFFER);
 
         tokio::spawn(async move {
-            stream
+            if let Err(e) = stream
                 .handle_stream_data(send_stream_rx, recv_stream_tx)
                 .await
+            {
+                tracing::error!(%e);
+            }
         });
 
         Self {
