@@ -1,4 +1,10 @@
-use tokio::io::{AsyncRead, AsyncWrite};
+use crate::{operations::zmq_message_comm::MessageType, zmq_error::ZmqError};
+use std::{sync::Arc, time::Duration};
+use tokio::{
+    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
+    sync::mpsc,
+};
+
 #[derive(Debug)]
 pub enum StreamType {
     UnixStream(tokio::net::UnixStream),
@@ -82,4 +88,113 @@ impl StreamType {
             }
         }
     }
+
+    pub async fn handle_stream_data(
+        self,
+        mut send_stream_rx: mpsc::Receiver<MessageType>,
+        recv_stream_tx: mpsc::Sender<Arc<[u8]>>,
+    ) -> Result<(), ZmqError> {
+        let (mut read_stream, mut write_steam) = self.split();
+        let mut heartbeat_interval = tokio::time::interval(Duration::from_secs(2));
+        loop {
+            tokio::select! {
+                // Application message from send_stream_rx:
+                // Write it to the TCP connection.
+                recv_data = send_stream_rx.recv() => {
+                    // Write to TCP
+                    match recv_data {
+                        Some(data_bytes) => {
+                            write_message_type_data(data_bytes, &mut write_steam).await?;
+                        }
+                        None => {
+                            return Ok(());
+                        }
+                    }
+                },
+
+                // Incoming MessageType:
+                // PING -> write PONG directly.
+                // PONG -> update heartbeat status.
+                // DATA -> forward through recv_stream_tx.
+                msg = recv_incoming_data(&mut read_stream) => {
+                    // Check what MessageType is received
+                    match msg? {
+                        MessageType::HeartBeatPing => {
+                            write_message_type_data(MessageType::HeartBeatPong, &mut write_steam).await?;
+                        },
+                        MessageType::HeartBeatPong => {
+                            tracing::debug!("Received PONG!");
+                        },
+                        MessageType::Data(d) => {
+                            recv_stream_tx.send(d).await.map_err(|e| ZmqError::SendError(e.to_string()))?;
+                        },
+                    }
+                },
+
+                // Heartbeat tick - Write PING directly.
+                _ = heartbeat_interval.tick() => {
+                    // Write to TCP - PING
+                    write_message_type_data(MessageType::HeartBeatPing, &mut write_steam).await?;
+                },
+            }
+        }
+    }
+}
+
+async fn write_message_type_data<W>(data: MessageType, writer: &mut W) -> Result<(), ZmqError>
+where
+    W: AsyncWrite + std::marker::Unpin,
+{
+    let buf = match data {
+        MessageType::Data(d) => d.to_vec(),
+        MessageType::HeartBeatPing => b"HeartBeatPing".to_vec(),
+        MessageType::HeartBeatPong => b"HeartBeatPong".to_vec(),
+    };
+
+    let send_header_len =
+        u64::try_from(buf.len()).map_err(|e| ZmqError::ConversionError(e.to_string()))?; // Convert the send header_bytes to u64 type
+    let header = send_header_len.to_be_bytes();
+    writer
+        .write_all(&header)
+        .await
+        .map_err(|e| ZmqError::SendError(e.to_string()))?;
+    writer
+        .write_all(buf.as_slice())
+        .await
+        .map_err(|e| ZmqError::SendError(e.to_string()))
+}
+
+async fn recv_incoming_data<R>(reader: &mut R) -> Result<MessageType, ZmqError>
+where
+    R: AsyncRead + std::marker::Unpin,
+{
+    let mut header_bytes = [0_u8; 8];
+    let mut buf = [0_u8; 1024];
+    reader
+        .read_exact(&mut header_bytes)
+        .await
+        .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
+    let receive_header_len = u64::from_be_bytes(header_bytes); // Convert from the received header_bytes to u64 type
+    let header_len = usize::try_from(receive_header_len)
+        .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+    if buf.len() < header_len {
+        return Err(ZmqError::ReceiveError(format!(
+            "Receive data len: {header_len} will not fit buffer of len: {}",
+            buf.len()
+        )));
+    }
+    reader
+        .read_exact(&mut buf[..header_len])
+        .await
+        .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
+
+    let msg_type = match str::from_utf8(&buf[..header_len])
+        .map_err(|e| ZmqError::ConversionError(e.to_string()))?
+    {
+        "HeartBeatPing" => MessageType::HeartBeatPing,
+        "HeartBeatPong" => MessageType::HeartBeatPong,
+        _ => MessageType::Data(Arc::from(&buf[..header_len])),
+    };
+
+    Ok(msg_type)
 }
