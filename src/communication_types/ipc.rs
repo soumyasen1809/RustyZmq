@@ -1,6 +1,9 @@
 use crate::{
     communication_types::comm_trait::CommunicationTrait,
-    socket_types::{address::SocketAddrType, listener::ListenerType, stream::StreamType},
+    socket_types::{
+        address::SocketAddrType, listener::ListenerType,
+        socket_heartbeat_config::SocketHeartBeatConfig, stream::StreamType,
+    },
     zmq_error::ZmqError,
     zmq_socket::ZmqSocket,
 };
@@ -43,7 +46,10 @@ impl<Operation: Send + Sync> CommunicationTrait<Operation> for Ipc {
         Ok(ListenerType::UnixIpcListener(listener))
     }
 
-    async fn connect(&self) -> Result<ZmqSocket<Operation>, ZmqError> {
+    async fn connect(
+        &self,
+        heartbeat_config: Option<SocketHeartBeatConfig>,
+    ) -> Result<ZmqSocket<Operation>, ZmqError> {
         let stream = UnixStream::connect_addr(&self.sock_address)
             .await
             .map_err(|e| ZmqError::BindError(e.to_string()))?;
@@ -55,6 +61,7 @@ impl<Operation: Send + Sync> CommunicationTrait<Operation> for Ipc {
         Ok(ZmqSocket::new(
             StreamType::UnixStream(stream),
             SocketAddrType::UnixSockAddr(addr),
+            heartbeat_config,
         )
         .await)
     }

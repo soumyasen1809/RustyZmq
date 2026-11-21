@@ -24,12 +24,12 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind::<Req>(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Resp>(&addr).await?;
+    let zmq_sock_client = zmq_connect::<Resp>(&addr, None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let mut point_client_sock = ZmqResponseSocket::new(zmq_sock_client);
 
-    let zmq_sock_server = listener_type.zmq_accept::<Req>().await?;
+    let zmq_sock_server = listener_type.zmq_accept::<Req>(None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqRequestSocket::new(zmq_sock_server);
 

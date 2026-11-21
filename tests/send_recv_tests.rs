@@ -9,6 +9,7 @@ use rusty_zmq::{
         point_send_receive::{ZmqPointReceiverSocket, ZmqPointSenderSocket},
         zmq_operations::{PointReceive, PointSend},
     },
+    socket_types::socket_heartbeat_config::SocketHeartBeatConfig,
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
     zmq_error::ZmqError,
@@ -16,6 +17,8 @@ use rusty_zmq::{
 use std::time::Duration;
 
 const TIMEOUT_DURATION: Duration = Duration::from_millis(1);
+const NUM_FILLER_MESSAGES: usize = 11;
+const FILLER_MSG: &[u8; 6] = b"FILLER";
 
 async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     init_logging();
@@ -27,12 +30,12 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind::<PointSend>(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<PointReceive>(&addr).await?;
+    let zmq_sock_client = zmq_connect::<PointReceive>(&addr, None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
 
-    let zmq_sock_server = listener_type.zmq_accept::<PointSend>().await?;
+    let zmq_sock_server = listener_type.zmq_accept::<PointSend>(None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
@@ -73,7 +76,7 @@ async fn send_receive_timeout_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind::<PointSend>(&addr).await?;
 
     // Client
-    let mut zmq_sock_client = zmq_connect::<PointReceive>(&addr).await?;
+    let mut zmq_sock_client = zmq_connect::<PointReceive>(&addr, None).await?;
     zmq_sock_client.set_receive_timeout(TIMEOUT_DURATION);
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
@@ -106,4 +109,113 @@ async fn test_send_receive_timeout_tcp() -> Result<(), ZmqError> {
 #[tokio::test]
 async fn test_send_receive_timeout_ipc() -> Result<(), ZmqError> {
     send_receive_timeout_comm::<TestIpc>().await
+}
+
+async fn send_receive_heartbeat_exponential_retry<T: TestCommTypes>() -> Result<(), ZmqError> {
+    init_logging();
+
+    let (_tmp_dir, addr) = T::test_address()?;
+    tracing::debug!("{addr:#?}");
+
+    // Server
+    let listener_type = zmq_bind::<PointSend>(&addr).await?;
+
+    // Client
+    let zmq_sock_client = zmq_connect::<PointReceive>(&addr, None).await?;
+    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
+    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
+    let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
+
+    let mut server_heartbeat_config = SocketHeartBeatConfig::new();
+    server_heartbeat_config.set_heartbeat_timeout(Duration::from_millis(100));
+    server_heartbeat_config.set_reconnection_backoff(Duration::from_millis(5));
+    server_heartbeat_config.set_heartbeat_skip_cutoff(2);
+    let zmq_sock_server = listener_type
+        .zmq_accept::<PointSend>(Some(server_heartbeat_config))
+        .await?;
+    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
+    let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
+
+    // Server send message - Initial connection check
+    let send_msg_buf = "Hello";
+    point_server_sock.zmq_send(send_msg_buf.as_bytes()).await?;
+
+    // Client receive message - Initial connection check
+    let mut recv_msg_buf = [0_u8; 1024];
+    let bytes_written = point_client_sock.zmq_receive(&mut recv_msg_buf).await?;
+    let msg_buf = String::from_utf8(recv_msg_buf[..bytes_written].to_vec())
+        .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+    tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
+    assert_eq!(msg_buf, "Hello");
+
+    // Fill up the channel capacity
+    // Stop consuming messages on the client.
+    // Fill its incoming-message channel.
+    // This blocks the client's connection handler when the channel is full.
+    for _ in 0..NUM_FILLER_MESSAGES {
+        point_server_sock.zmq_send(FILLER_MSG).await?;
+    }
+
+    // Wait for 1 sec to finish exponential backoff
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    // Heartbeat should not continue any further
+    assert!(point_server_sock.zmq_send(b"after-timeout").await.is_err());
+
+    zmq_unbind(listener_type).await?;
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn test_send_receive_heartbeat_exponential_retry_tcp() -> Result<(), ZmqError> {
+    send_receive_heartbeat_exponential_retry::<TestTcp>().await
+}
+
+#[tokio::test]
+async fn test_send_receive_heartbeat_exponential_retry_ipc() -> Result<(), ZmqError> {
+    send_receive_heartbeat_exponential_retry::<TestIpc>().await
+}
+
+async fn send_receive_drop_client<T: TestCommTypes>() -> Result<(), ZmqError> {
+    init_logging();
+
+    let (_tmp_dir, addr) = T::test_address()?;
+    tracing::debug!("{addr:#?}");
+
+    // Server
+    let listener_type = zmq_bind::<PointSend>(&addr).await?;
+
+    // Client
+    let zmq_sock_client = zmq_connect::<PointReceive>(&addr, None).await?;
+    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
+    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
+    let point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
+
+    let zmq_sock_server = listener_type.zmq_accept::<PointSend>(None).await?;
+    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
+    let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
+
+    // Server send message
+    let send_msg_buf = "Hello";
+    point_server_sock.zmq_send(send_msg_buf.as_bytes()).await?;
+
+    // Disconnect client
+    drop(point_client_sock);
+
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    assert!(point_server_sock.zmq_send(b"Hello").await.is_err());
+
+    zmq_unbind(listener_type).await?;
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn test_send_receive_drop_client_tcp() -> Result<(), ZmqError> {
+    send_receive_drop_client::<TestTcp>().await
+}
+
+#[tokio::test]
+async fn test_send_drop_client_ipc() -> Result<(), ZmqError> {
+    send_receive_drop_client::<TestIpc>().await
 }

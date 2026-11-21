@@ -1,15 +1,13 @@
-use crate::{operations::zmq_message_comm::MessageType, zmq_error::ZmqError};
-use std::{sync::Arc, time::Duration};
+use crate::{
+    operations::zmq_message_comm::MessageType,
+    socket_types::socket_heartbeat_config::SocketHeartBeatConfig, zmq_error::ZmqError,
+};
+use std::sync::Arc;
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     sync::mpsc,
     time::Instant,
 };
-
-const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(2);
-const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(6);
-const RECONNECTION_BACKOFF: Duration = Duration::from_secs(3);
-const HEARTBEAT_SKIP_CUTOFF: u32 = 5;
 
 #[derive(Debug)]
 pub enum StreamType {
@@ -99,15 +97,17 @@ impl StreamType {
         self,
         mut send_stream_rx: mpsc::Receiver<MessageType>,
         recv_stream_tx: mpsc::Sender<Arc<[u8]>>,
+        heartbeat_config: &SocketHeartBeatConfig,
     ) -> Result<(), ZmqError> {
         let (mut read_stream, mut write_steam) = self.split();
-        let mut heartbeat_interval = tokio::time::interval(HEARTBEAT_INTERVAL);
+        let mut heartbeat_interval = tokio::time::interval(heartbeat_config.heartbeat_interval());
         let mut ping_send_instance = None;
         let mut heartbeat_skip_counter = 0_u32;
 
         loop {
             // Calculate exponential backoff at the start of the loop
-            let reconnection_timeout = RECONNECTION_BACKOFF
+            let reconnection_timeout = heartbeat_config
+                .reconnection_backoff()
                 .checked_mul(2_u32.pow(heartbeat_skip_counter))
                 .ok_or(ZmqError::ReceiveError(
                     "Unable to scale Reconnection backoff timer with heartbeat skip counter"
@@ -146,11 +146,12 @@ impl StreamType {
                                 - ping_send_instance.ok_or(ZmqError::HeartbeatError(
                                     "Old heartbeat instant not found".to_string(),
                                 ))?;
-                            if pong_recv_interval > HEARTBEAT_TIMEOUT + reconnection_timeout {
+                            if pong_recv_interval > heartbeat_config.heartbeat_timeout() + reconnection_timeout {
                                 retry_exponential_backoff(
                                     &mut write_steam,
                                     &mut heartbeat_skip_counter,
                                     &mut ping_send_instance,
+                                    &heartbeat_config,
                                 )
                                 .await?;
                             } else {
@@ -173,12 +174,13 @@ impl StreamType {
 
                 // Sleep for Heartbeat threshold - If no heartbeat returns within this threshold, disconnect client
                 _ = tokio::time::sleep_until(
-                    ping_send_instance.unwrap_or(Instant::now()) + HEARTBEAT_TIMEOUT + reconnection_timeout,
+                    ping_send_instance.unwrap_or(Instant::now()) + heartbeat_config.heartbeat_timeout() + reconnection_timeout,
                 ) => {
                     retry_exponential_backoff(
                         &mut write_steam,
                         &mut heartbeat_skip_counter,
                         &mut ping_send_instance,
+                        &heartbeat_config,
                     )
                     .await?;
             }}
@@ -190,6 +192,7 @@ async fn retry_exponential_backoff<W>(
     writer: &mut W,
     heartbeat_skip_counter: &mut u32,
     ping_send_instance: &mut Option<Instant>,
+    heartbeat_config: &SocketHeartBeatConfig,
 ) -> Result<(), ZmqError>
 where
     W: AsyncWrite + std::marker::Unpin,
@@ -197,9 +200,10 @@ where
     tracing::error!("Heartbeat not received within timeout");
     // If heartbeat is missed, but the skip count is within limits, send the Ping message again.
     // and increase the skip counter. Else, return Error
-    if *heartbeat_skip_counter >= HEARTBEAT_SKIP_CUTOFF {
+    if *heartbeat_skip_counter >= heartbeat_config.heartbeat_skip_cutoff() {
         return Err(ZmqError::ReceiveError(format!(
-            "PONG not received within {HEARTBEAT_TIMEOUT:#?}"
+            "PONG not received within {:#?}",
+            heartbeat_config.heartbeat_timeout()
         )));
     } else {
         // Increase the skip counter

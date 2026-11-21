@@ -1,5 +1,7 @@
 use crate::{
-    socket_types::{address::SocketAddrType, stream::StreamType},
+    socket_types::{
+        address::SocketAddrType, socket_heartbeat_config::SocketHeartBeatConfig, stream::StreamType,
+    },
     zmq_error::ZmqError,
     zmq_socket::ZmqSocket,
 };
@@ -14,6 +16,7 @@ pub enum ListenerType {
 impl ListenerType {
     pub async fn zmq_accept<Operation: Send + Sync>(
         &self,
+        heartbeat_config: Option<SocketHeartBeatConfig>,
     ) -> Result<ZmqSocket<Operation>, ZmqError> {
         let (stream, socket_addr) = match self {
             ListenerType::TcpListener(tcp_ln) => {
@@ -40,7 +43,7 @@ impl ListenerType {
             }
         };
 
-        Ok(ZmqSocket::new(stream, socket_addr).await)
+        Ok(ZmqSocket::new(stream, socket_addr, heartbeat_config).await)
     }
 
     pub fn local_addr(&self) -> Result<String, ZmqError> {
