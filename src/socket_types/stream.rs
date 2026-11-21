@@ -151,7 +151,7 @@ impl StreamType {
                                     &mut write_steam,
                                     &mut heartbeat_skip_counter,
                                     &mut ping_send_instance,
-                                    &heartbeat_config,
+                                    heartbeat_config,
                                 )
                                 .await?;
                             } else {
@@ -180,7 +180,7 @@ impl StreamType {
                         &mut write_steam,
                         &mut heartbeat_skip_counter,
                         &mut ping_send_instance,
-                        &heartbeat_config,
+                        heartbeat_config,
                     )
                     .await?;
             }}
