@@ -95,7 +95,7 @@ impl StreamType {
         }
     }
 
-    pub async fn handle_stream_data(
+    pub(crate) async fn handle_stream_data(
         self,
         mut send_stream_rx: mpsc::Receiver<MessageType>,
         recv_stream_tx: mpsc::Sender<Arc<[u8]>>,
