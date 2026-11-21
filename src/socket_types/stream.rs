@@ -8,6 +8,8 @@ use tokio::{
 
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(2);
 const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(6);
+const RECONNECTION_BACKOFF: Duration = Duration::from_secs(3);
+const HEARTBEAT_SKIP_CUTOFF: u32 = 5;
 
 #[derive(Debug)]
 pub enum StreamType {
@@ -101,8 +103,17 @@ impl StreamType {
         let (mut read_stream, mut write_steam) = self.split();
         let mut heartbeat_interval = tokio::time::interval(HEARTBEAT_INTERVAL);
         let mut ping_send_instance = None;
+        let mut heartbeat_skip_counter = 0_u32;
 
         loop {
+            // Calculate exponential backoff at the start of the loop
+            let reconnection_timeout = RECONNECTION_BACKOFF
+                .checked_mul(2_u32.pow(heartbeat_skip_counter))
+                .ok_or(ZmqError::ReceiveError(
+                    "Unable to multiple Reconnection backoff timer with heartbeat skip counter"
+                        .to_string(),
+                ))?;
+
             tokio::select! {
                 // Application message from send_stream_rx:
                 // Write it to the TCP connection.
@@ -135,11 +146,23 @@ impl StreamType {
                                 - ping_send_instance.ok_or(ZmqError::HeartbeatError(
                                     "Old heartbeat instant not found".to_string(),
                                 ))?;
-                            if pong_recv_interval > HEARTBEAT_TIMEOUT {
-                                tracing::error!("Heartbeat not received, disconnecting connection");
-                                return Err(ZmqError::ReceiveError(
-                                    "PONG not received within {HEARTBEAT_TIMEOUT:#?}".to_string(),
-                                ));
+                            if pong_recv_interval > HEARTBEAT_TIMEOUT + reconnection_timeout {
+                                tracing::error!("Heartbeat not received, retrying connection");
+                                // If heartbeat is missed, but the skip count is within limits, send the Ping message again.
+                                // and increase the skip counter. Else, return Error
+                                if heartbeat_skip_counter >= HEARTBEAT_SKIP_CUTOFF
+                                {
+                                    return Err(ZmqError::ReceiveError(
+                                        "PONG not received within {HEARTBEAT_TIMEOUT:#?}".to_string(),
+                                    ));
+                                } else {
+                                    // Increase the skip counter
+                                    heartbeat_skip_counter += 1;
+                                    // Write to TCP - PING
+                                    write_message_type_data(MessageType::HeartBeatPing, &mut write_steam).await?;
+                                    // Record the timestamp of receiving the ping
+                                    ping_send_instance = Some(Instant::now());
+                                }
                             } else {
                                 ping_send_instance = None;    // reset the value to the current instance
                             }
@@ -151,7 +174,7 @@ impl StreamType {
                 },
 
                 // Heartbeat tick - Write PING directly.
-                _ = heartbeat_interval.tick() => {
+                _ = heartbeat_interval.tick(), if ping_send_instance.is_none() => {
                     // Write to TCP - PING
                     write_message_type_data(MessageType::HeartBeatPing, &mut write_steam).await?;
                     // Record the timestamp of receiving the ping
@@ -159,10 +182,20 @@ impl StreamType {
                 },
 
                 // Sleep for Heartbeat threshold - If no heartbeat returns within this threshold, disconnect client
-                _ = tokio::time::sleep_until(ping_send_instance.unwrap_or(Instant::now()) + HEARTBEAT_TIMEOUT) => {
-                    return Err(ZmqError::ReceiveError(
-                        "PONG not received within {HEARTBEAT_TIMEOUT:#?}".to_string(),
-                    ));
+                _ = tokio::time::sleep_until(ping_send_instance.unwrap_or(Instant::now()) + HEARTBEAT_TIMEOUT + reconnection_timeout) => {
+                    if heartbeat_skip_counter >= HEARTBEAT_SKIP_CUTOFF
+                    {
+                        return Err(ZmqError::ReceiveError(
+                            format!("PONG not received within {HEARTBEAT_TIMEOUT:#?}"),
+                        ));
+                    } else {
+                        // Increase the skip counter
+                        heartbeat_skip_counter += 1;
+                        // Write to TCP - PING
+                        write_message_type_data(MessageType::HeartBeatPing, &mut write_steam).await?;
+                        // Record the timestamp of receiving the ping
+                        ping_send_instance = Some(Instant::now());
+                    }
             }}
         }
     }
