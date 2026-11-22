@@ -1,20 +1,48 @@
-use crate::socket_types::{
-    address::SocketAddrType, socket_timeout::SocketTimeout, stream::StreamType,
+use crate::{
+    operations::zmq_message_comm::MessageType,
+    socket_types::{
+        address::SocketAddrType, socket_heartbeat_config::SocketHeartBeatConfig,
+        socket_timeout::SocketTimeout, stream::StreamType,
+    },
 };
-use std::{marker::PhantomData, time::Duration};
+use std::{marker::PhantomData, sync::Arc, time::Duration};
+use tokio::sync::mpsc;
+
+const STREAM_CHANNEL_BUFFER: usize = 10;
 
 #[derive(Debug)]
 pub struct ZmqSocket<Operation> {
-    stream: StreamType,
+    send_stream_tx: mpsc::Sender<MessageType>,
+    recv_stream_rx: mpsc::Receiver<Arc<[u8]>>,
     socket_addr: SocketAddrType,
     socket_timeout: SocketTimeout,
     _operation: PhantomData<Operation>,
 }
 
 impl<Operation: Send + Sync> ZmqSocket<Operation> {
-    pub fn new(stream: StreamType, socket_addr: SocketAddrType) -> Self {
+    pub(crate) async fn new(
+        stream: StreamType,
+        socket_addr: SocketAddrType,
+        heartbeat_config: Option<SocketHeartBeatConfig>,
+    ) -> Self {
+        // | `send_stream_tx` | `ZmqSocket` | Sends outgoing messages into the channel. |
+        // | `send_stream_rx` | Connection task | Receives outgoing messages from the channel. |
+        let (send_stream_tx, send_stream_rx) = mpsc::channel(STREAM_CHANNEL_BUFFER);
+
+        // | `recv_stream_tx` | Connection task | Sends received application messages into the channel. |
+        // | `recv_stream_rx` | `ZmqSocket` | Receives messages from the channel. |
+        let (recv_stream_tx, recv_stream_rx) = mpsc::channel(STREAM_CHANNEL_BUFFER);
+
+        tokio::spawn(async move {
+            let heartbeat_config = heartbeat_config.unwrap_or_default();
+            stream
+                .handle_stream_data(send_stream_rx, recv_stream_tx, &heartbeat_config)
+                .await
+        });
+
         Self {
-            stream,
+            send_stream_tx,
+            recv_stream_rx,
             socket_addr,
             socket_timeout: SocketTimeout::new(),
             _operation: PhantomData,
@@ -28,17 +56,18 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
     pub fn set_send_timeout(&mut self, timeout: Duration) {
         self.socket_timeout.set_send_timeout(timeout);
     }
-
     pub fn set_receive_timeout(&mut self, timeout: Duration) {
         self.socket_timeout.set_receive_timeout(timeout);
     }
-
-    pub(crate) fn stream_mut(&mut self) -> &mut StreamType {
-        &mut self.stream
-    }
-
     pub(crate) fn socket_timeout(&self) -> SocketTimeout {
         self.socket_timeout.clone()
+    }
+
+    pub(crate) fn send_stream_tx(&self) -> &mpsc::Sender<MessageType> {
+        &self.send_stream_tx
+    }
+    pub(crate) fn recv_stream_rx(&mut self) -> &mut mpsc::Receiver<Arc<[u8]>> {
+        &mut self.recv_stream_rx
     }
 }
 
@@ -61,15 +90,15 @@ mod tests {
         init_logging();
 
         let (listener, addr) = get_tcp_listener_with_local_address::<PointSend>().await?;
-        let client_sock = zmq_connect::<PointReceive>(&addr).await?;
+        let client_sock = zmq_connect::<PointReceive>(&addr, None).await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
         let mut point_client_sock = ZmqPointReceiverSocket::new(client_sock);
 
-        let server_sock = listener.zmq_accept::<PointSend>().await?;
+        let server_sock = listener.zmq_accept::<PointSend>(None).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
-        let request = "Ping";
+        let request = "Hola";
         point_server_sock.zmq_send(request.as_bytes()).await?;
 
         let mut buf = [0_u8; 1024];
@@ -90,15 +119,15 @@ mod tests {
         let listener = zmq_bind::<PointSend>(&temp_path).await?;
         tracing::debug!("Listener: {listener:#?}");
 
-        let client_sock = zmq_connect::<PointReceive>(&temp_path).await?;
+        let client_sock = zmq_connect::<PointReceive>(&temp_path, None).await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(temp_path.contains(&client_sock.socket_addr().address()?));
         let mut point_client_sock = ZmqPointReceiverSocket::new(client_sock);
 
-        let server_sock = listener.zmq_accept::<PointSend>().await?;
+        let server_sock = listener.zmq_accept::<PointSend>(None).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
-        let request = "Ping";
+        let request = "Hola";
         point_server_sock.zmq_send(request.as_bytes()).await?;
 
         let mut buf = [0_u8; 1024];
