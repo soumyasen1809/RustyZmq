@@ -35,9 +35,10 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
 
         tokio::spawn(async move {
             let heartbeat_config = heartbeat_config.unwrap_or_default();
-            stream
+            let _ = stream
                 .handle_stream_data(send_stream_rx, recv_stream_tx, &heartbeat_config)
                 .await
+                .inspect_err(|e| tracing::error!(%e));
         });
 
         Self {

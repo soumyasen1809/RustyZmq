@@ -2,12 +2,15 @@ use crate::{
     operations::zmq_message_comm::MessageType,
     socket_types::socket_heartbeat_config::SocketHeartBeatConfig, zmq_error::ZmqError,
 };
-use std::sync::Arc;
+use std::{array::TryFromSliceError, sync::Arc};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
     sync::mpsc,
     time::Instant,
 };
+
+const HEADER_LEN: usize = 8;
+const BUFFER_CAPACITY: usize = 1024;
 
 #[derive(Debug)]
 pub enum StreamType {
@@ -104,6 +107,8 @@ impl StreamType {
         let mut ping_send_instance = None;
         let mut heartbeat_skip_counter = 0_u32;
 
+        let mut read_frame = ReadFrame::new();
+
         loop {
             // Calculate exponential backoff at the start of the loop
             let reconnection_timeout = heartbeat_config
@@ -133,7 +138,7 @@ impl StreamType {
                 // PING -> write PONG directly.
                 // PONG -> update heartbeat status.
                 // DATA -> forward through recv_stream_tx.
-                msg = recv_incoming_data(&mut read_stream) => {
+                msg = read_frame.recv_incoming_data(&mut read_stream) => {
                     // Check what MessageType is received
                     match msg? {
                         MessageType::HeartBeatPing => {
@@ -240,37 +245,75 @@ where
         .map_err(|e| ZmqError::SendError(e.to_string()))
 }
 
-async fn recv_incoming_data<R>(reader: &mut R) -> Result<MessageType, ZmqError>
-where
-    R: AsyncRead + std::marker::Unpin,
-{
-    let mut header_bytes = [0_u8; 8];
-    let mut buf = [0_u8; 1024];
-    reader
-        .read_exact(&mut header_bytes)
-        .await
-        .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
-    let receive_header_len = u64::from_be_bytes(header_bytes); // Convert from the received header_bytes to u64 type
-    let header_len = usize::try_from(receive_header_len)
-        .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-    if buf.len() < header_len {
-        return Err(ZmqError::ReceiveError(format!(
-            "Receive data len: {header_len} will not fit buffer of len: {}",
-            buf.len()
-        )));
+#[derive(Debug)]
+pub(crate) struct ReadFrame {
+    buf: [u8; HEADER_LEN + BUFFER_CAPACITY],
+    bytes_filled: usize,
+}
+
+impl ReadFrame {
+    pub(crate) fn new() -> Self {
+        Self {
+            buf: [0_u8; HEADER_LEN + BUFFER_CAPACITY],
+            bytes_filled: 0,
+        }
     }
-    reader
-        .read_exact(&mut buf[..header_len])
-        .await
-        .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
 
-    let msg_type = match str::from_utf8(&buf[..header_len])
-        .map_err(|e| ZmqError::ConversionError(e.to_string()))?
+    pub(crate) async fn recv_incoming_data<R>(
+        &mut self,
+        reader: &mut R,
+    ) -> Result<MessageType, ZmqError>
+    where
+        R: AsyncRead + std::marker::Unpin,
     {
-        "PING" => MessageType::HeartBeatPing,
-        "PONG" => MessageType::HeartBeatPong,
-        _ => MessageType::Data(Arc::from(&buf[..header_len])),
-    };
+        while self.bytes_filled < HEADER_LEN {
+            let read_bytes_len = reader
+                .read(&mut self.buf[self.bytes_filled..HEADER_LEN])
+                .await
+                .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
+            if read_bytes_len == 0 {
+                return Err(ZmqError::ConnectError("Connection closed".to_string()));
+            }
+            self.bytes_filled += read_bytes_len;
+        }
 
-    Ok(msg_type)
+        let receive_header_len = u64::from_be_bytes(
+            self.buf[..HEADER_LEN]
+                .try_into()
+                .map_err(|e: TryFromSliceError| ZmqError::ConversionError(e.to_string()))?,
+        ); // Convert from the received header_bytes to u64 type
+        let recv_buf_msg_size = usize::try_from(receive_header_len)
+            .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+        if recv_buf_msg_size > BUFFER_CAPACITY {
+            return Err(ZmqError::ReceiveError(format!(
+                "Receive data len: {recv_buf_msg_size} will not fit buffer of len: {}",
+                self.buf.len()
+            )));
+        }
+
+        let total_buf_len = HEADER_LEN + recv_buf_msg_size;
+
+        while self.bytes_filled < total_buf_len {
+            let read_bytes_len = reader
+                .read(&mut self.buf[self.bytes_filled..total_buf_len])
+                .await
+                .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
+            if read_bytes_len == 0 {
+                return Err(ZmqError::ConnectError("Connection closed".to_string()));
+            }
+            self.bytes_filled += read_bytes_len;
+        }
+
+        let payload = &self.buf[HEADER_LEN..total_buf_len];
+        let msg_type =
+            match str::from_utf8(payload).map_err(|e| ZmqError::ConversionError(e.to_string()))? {
+                "PING" => MessageType::HeartBeatPing,
+                "PONG" => MessageType::HeartBeatPong,
+                _ => MessageType::Data(Arc::from(payload)),
+            };
+
+        self.bytes_filled = 0; // Reset bytes_filled after processing a frame
+
+        Ok(msg_type)
+    }
 }
