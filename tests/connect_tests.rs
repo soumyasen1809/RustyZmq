@@ -24,18 +24,14 @@ async fn connect_comm_address<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Pull>(&addr, None).await?;
+    let zmq_sock_client = zmq_connect::<Pull>(&addr, None, false).await?;
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
 
-    let zmq_sock_server = zmq_accept::<Push>(Arc::clone(&listener_type), None).await?;
+    let zmq_sock_server = zmq_accept::<Push>(Arc::clone(&listener_type), None, false).await?;
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
-    zmq_unbind(
-        Arc::into_inner(listener_type)
-            .ok_or(ZmqError::BindError("Listener type not present".to_string()))?,
-    )
-    .await?;
+    zmq_unbind(listener_type).await?;
 
     Ok(())
 }

@@ -26,12 +26,12 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Resp>(&addr, None).await?;
+    let zmq_sock_client = zmq_connect::<Resp>(&addr, None, false).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let mut point_client_sock = ZmqResponseSocket::new(zmq_sock_client);
 
-    let zmq_sock_server = zmq_accept::<Req>(Arc::clone(&listener_type), None).await?;
+    let zmq_sock_server = zmq_accept::<Req>(Arc::clone(&listener_type), None, false).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqRequestSocket::new(zmq_sock_server);
 
@@ -95,11 +95,7 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
         .await;
     assert!(result.is_err()); // Client should send back error
 
-    zmq_unbind(
-        Arc::into_inner(listener_type)
-            .ok_or(ZmqError::BindError("Listener type not present".to_string()))?,
-    )
-    .await?;
+    zmq_unbind(listener_type).await?;
 
     Ok(())
 }

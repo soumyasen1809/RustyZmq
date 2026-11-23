@@ -8,6 +8,7 @@ use crate::{
 pub async fn zmq_connect<Operation>(
     address: &impl AsRef<str>,
     heartbeat_config: Option<SocketHeartBeatConfig>,
+    is_reconnection_allowed: bool,
 ) -> Result<ZmqSocket<Operation>, ZmqError>
 where
     Operation: std::fmt::Debug + Send + Sync,
@@ -26,6 +27,7 @@ where
         socket_addr,
         ConnectionType::Connect(comm_typ),
         heartbeat_config,
+        is_reconnection_allowed,
     )
     .await)
 }
@@ -46,11 +48,11 @@ mod tests {
         init_logging();
 
         let (listener, addr) = get_tcp_listener_with_local_address::<Push>().await?;
-        let client_sock = zmq_connect::<Pull>(&addr, None).await?;
+        let client_sock = zmq_connect::<Pull>(&addr, None, false).await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
 
-        let server_sock = zmq_accept::<Push>(listener, None).await?;
+        let server_sock = zmq_accept::<Push>(listener, None, false).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
 
         Ok(())
@@ -65,11 +67,11 @@ mod tests {
         let listener = zmq_bind(&temp_path).await?;
         tracing::debug!("Listener: {listener:#?}");
 
-        let client_sock = zmq_connect::<Pull>(&temp_path, None).await?;
+        let client_sock = zmq_connect::<Pull>(&temp_path, None, false).await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(temp_path.contains(&client_sock.socket_addr().address()?));
 
-        let server_sock = zmq_accept::<Push>(listener, None).await?;
+        let server_sock = zmq_accept::<Push>(listener, None, false).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
 
         Ok(())
