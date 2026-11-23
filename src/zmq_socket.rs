@@ -53,34 +53,31 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
                 && is_reconnection_allowed
             {
                 // Reconnection
-                match e {
-                    ZmqError::HeartBeatRetryFinished(_) => match connection_type {
-                        ConnectionType::Connect(comm_type) => {
-                            if let Ok(conn_params) = comm_type
-                                .connect()
-                                .await
-                                .inspect_err(|e| tracing::error!(%e))
-                            {
-                                stream = conn_params.params().0;
-                                let _ = stream
-                                    .handle_stream_data(
-                                        &mut send_stream_rx,
-                                        &recv_stream_tx,
-                                        &heartbeat_config,
-                                    )
-                                    .await
-                                    .inspect_err(|e| tracing::error!(%e));
-                            }
-                        }
-                        ConnectionType::Accept(ln_type) => {
-                            let _ = ln_type
-                                .zmq_accept()
+                if let ZmqError::HeartBeatRetryFinished(_) = e { match connection_type {
+                    ConnectionType::Connect(comm_type) => {
+                        if let Ok(conn_params) = comm_type
+                            .connect()
+                            .await
+                            .inspect_err(|e| tracing::error!(%e))
+                        {
+                            stream = conn_params.params().0;
+                            let _ = stream
+                                .handle_stream_data(
+                                    &mut send_stream_rx,
+                                    &recv_stream_tx,
+                                    &heartbeat_config,
+                                )
                                 .await
                                 .inspect_err(|e| tracing::error!(%e));
                         }
-                    },
-                    _ => {}
-                }
+                    }
+                    ConnectionType::Accept(ln_type) => {
+                        let _ = ln_type
+                            .zmq_accept()
+                            .await
+                            .inspect_err(|e| tracing::error!(%e));
+                    }
+                } }
             }
         });
 
