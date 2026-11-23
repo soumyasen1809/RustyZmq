@@ -1,11 +1,10 @@
 use crate::{parse::parse_address, socket_types::listener::ListenerType, zmq_error::ZmqError};
+use std::sync::Arc;
 
 /// Usage: `socket.bind("tcp://0.0.0.0:5555")`
 /// or `ipc:///tmp/my-service.sock`
-pub async fn zmq_bind<Operation: Send + Sync>(
-    address: &impl AsRef<str>,
-) -> Result<ListenerType, ZmqError> {
-    let comm_typ = parse_address::<Operation>(address)?;
+pub async fn zmq_bind(address: &impl AsRef<str>) -> Result<Arc<ListenerType>, ZmqError> {
+    let comm_typ = parse_address(address)?;
     let listener = comm_typ.bind().await?;
 
     tracing::debug!(
@@ -13,7 +12,7 @@ pub async fn zmq_bind<Operation: Send + Sync>(
         address.as_ref()
     );
 
-    Ok(listener)
+    Ok(Arc::new(listener))
 }
 
 pub async fn zmq_unbind(listener: ListenerType) -> Result<(), ZmqError> {

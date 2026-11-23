@@ -1,5 +1,6 @@
 pub mod operations;
 pub mod socket_types;
+pub mod zmq_accept;
 pub mod zmq_bind;
 pub mod zmq_connect;
 pub mod zmq_error;
@@ -37,6 +38,8 @@ pub(crate) mod diagnostics {
 
 #[cfg(test)]
 pub(crate) mod test_utils {
+    use std::sync::Arc;
+
     use crate::{socket_types::listener::ListenerType, zmq_bind::zmq_bind, zmq_error::ZmqError};
     use tempfile::TempDir;
 
@@ -53,8 +56,8 @@ pub(crate) mod test_utils {
     }
 
     pub(crate) async fn get_tcp_listener_with_local_address<Operation: Send + Sync>()
-    -> Result<(ListenerType, String), ZmqError> {
-        let listener = zmq_bind::<Operation>(&TCP_ADDR).await?;
+    -> Result<(Arc<ListenerType>, String), ZmqError> {
+        let listener = zmq_bind(&TCP_ADDR).await?;
         tracing::debug!("Listener: {listener:#?}");
         let local_addr = listener.local_addr()?; // Port 0 has been chosen - so use local_addr to get the actual port selected by the OS
 

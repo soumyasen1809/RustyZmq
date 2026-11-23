@@ -10,11 +10,12 @@ use rusty_zmq::{
         zmq_operations::{PointReceive, PointSend},
     },
     socket_types::socket_heartbeat_config::SocketHeartBeatConfig,
+    zmq_accept::zmq_accept,
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
     zmq_error::ZmqError,
 };
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 const TIMEOUT_DURATION: Duration = Duration::from_millis(1);
 const NUM_FILLER_MESSAGES: usize = 11;
@@ -27,7 +28,7 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     tracing::debug!("{addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<PointSend>(&addr).await?;
+    let listener_type = zmq_bind(&addr).await?;
 
     // Client
     let zmq_sock_client = zmq_connect::<PointReceive>(&addr, None).await?;
@@ -35,7 +36,7 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
 
-    let zmq_sock_server = listener_type.zmq_accept::<PointSend>(None).await?;
+    let zmq_sock_server = zmq_accept::<PointSend>(Arc::clone(&listener_type), None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
@@ -51,7 +52,11 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ RECV]: Msg received: {msg_buf:#?}");
     assert_eq!(msg_buf, "Hello");
 
-    zmq_unbind(listener_type).await?;
+    zmq_unbind(
+        Arc::into_inner(listener_type)
+            .ok_or(ZmqError::BindError("Listener type not present".to_string()))?,
+    )
+    .await?;
 
     Ok(())
 }
@@ -73,7 +78,7 @@ async fn send_receive_timeout_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     tracing::debug!("{addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<PointSend>(&addr).await?;
+    let listener_type = zmq_bind(&addr).await?;
 
     // Client
     let mut zmq_sock_client = zmq_connect::<PointReceive>(&addr, None).await?;
@@ -96,7 +101,11 @@ async fn send_receive_timeout_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
         ZmqError::Timeout(TIMEOUT_DURATION)
     );
 
-    zmq_unbind(listener_type).await?;
+    zmq_unbind(
+        Arc::into_inner(listener_type)
+            .ok_or(ZmqError::BindError("Listener type not present".to_string()))?,
+    )
+    .await?;
 
     Ok(())
 }
@@ -118,7 +127,7 @@ async fn send_receive_heartbeat_exponential_retry<T: TestCommTypes>() -> Result<
     tracing::debug!("{addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<PointSend>(&addr).await?;
+    let listener_type = zmq_bind(&addr).await?;
 
     // Client
     let zmq_sock_client = zmq_connect::<PointReceive>(&addr, None).await?;
@@ -130,9 +139,8 @@ async fn send_receive_heartbeat_exponential_retry<T: TestCommTypes>() -> Result<
     server_heartbeat_config.set_heartbeat_timeout(Duration::from_millis(100));
     server_heartbeat_config.set_reconnection_backoff(Duration::from_millis(5));
     server_heartbeat_config.set_heartbeat_skip_cutoff(2);
-    let zmq_sock_server = listener_type
-        .zmq_accept::<PointSend>(Some(server_heartbeat_config))
-        .await?;
+    let zmq_sock_server =
+        zmq_accept::<PointSend>(Arc::clone(&listener_type), Some(server_heartbeat_config)).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
@@ -161,7 +169,11 @@ async fn send_receive_heartbeat_exponential_retry<T: TestCommTypes>() -> Result<
     // Heartbeat should not continue any further
     assert!(point_server_sock.zmq_send(b"after-timeout").await.is_err());
 
-    zmq_unbind(listener_type).await?;
+    zmq_unbind(
+        Arc::into_inner(listener_type)
+            .ok_or(ZmqError::BindError("Listener type not present".to_string()))?,
+    )
+    .await?;
 
     Ok(())
 }
@@ -183,7 +195,7 @@ async fn send_receive_drop_client<T: TestCommTypes>() -> Result<(), ZmqError> {
     tracing::debug!("{addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<PointSend>(&addr).await?;
+    let listener_type = zmq_bind(&addr).await?;
 
     // Client
     let zmq_sock_client = zmq_connect::<PointReceive>(&addr, None).await?;
@@ -191,7 +203,7 @@ async fn send_receive_drop_client<T: TestCommTypes>() -> Result<(), ZmqError> {
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
 
-    let zmq_sock_server = listener_type.zmq_accept::<PointSend>(None).await?;
+    let zmq_sock_server = zmq_accept::<PointSend>(Arc::clone(&listener_type), None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
@@ -205,7 +217,11 @@ async fn send_receive_drop_client<T: TestCommTypes>() -> Result<(), ZmqError> {
     tokio::time::sleep(Duration::from_millis(10)).await;
     assert!(point_server_sock.zmq_send(b"Hello").await.is_err());
 
-    zmq_unbind(listener_type).await?;
+    zmq_unbind(
+        Arc::into_inner(listener_type)
+            .ok_or(ZmqError::BindError("Listener type not present".to_string()))?,
+    )
+    .await?;
 
     Ok(())
 }

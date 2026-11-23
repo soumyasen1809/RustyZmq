@@ -98,8 +98,8 @@ impl StreamType {
 
     pub(crate) async fn handle_stream_data(
         self,
-        mut send_stream_rx: mpsc::Receiver<MessageType>,
-        recv_stream_tx: mpsc::Sender<Arc<[u8]>>,
+        send_stream_rx: &mut mpsc::Receiver<MessageType>,
+        recv_stream_tx: &mpsc::Sender<Arc<[u8]>>,
         heartbeat_config: &SocketHeartBeatConfig,
     ) -> Result<(), ZmqError> {
         let (mut read_stream, mut write_steam) = self.split();
@@ -111,7 +111,7 @@ impl StreamType {
 
         loop {
             // Calculate exponential backoff at the start of the loop
-            let reconnection_timeout = heartbeat_config
+            let heartbeat_retry_timeout = heartbeat_config
                 .reconnection_backoff()
                 .checked_mul(2_u32.pow(heartbeat_skip_counter))
                 .ok_or(ZmqError::ReceiveError(
@@ -151,7 +151,7 @@ impl StreamType {
                                 - ping_send_instance.ok_or(ZmqError::HeartbeatError(
                                     "Old heartbeat instant not found".to_string(),
                                 ))?;
-                            if pong_recv_interval > heartbeat_config.heartbeat_timeout() + reconnection_timeout {
+                            if pong_recv_interval > heartbeat_config.heartbeat_timeout() + heartbeat_retry_timeout {
                                 retry_exponential_backoff(
                                     &mut write_steam,
                                     &mut heartbeat_skip_counter,
@@ -179,7 +179,7 @@ impl StreamType {
 
                 // Sleep for Heartbeat threshold - If no heartbeat returns within this threshold, disconnect client
                 _ = tokio::time::sleep_until(
-                    ping_send_instance.unwrap_or(Instant::now()) + heartbeat_config.heartbeat_timeout() + reconnection_timeout,
+                    ping_send_instance.unwrap_or(Instant::now()) + heartbeat_config.heartbeat_timeout() + heartbeat_retry_timeout,
                 ) => {
                     retry_exponential_backoff(
                         &mut write_steam,
@@ -206,10 +206,9 @@ where
     // If heartbeat is missed, but the skip count is within limits, send the Ping message again.
     // and increase the skip counter. Else, return Error
     if *heartbeat_skip_counter >= heartbeat_config.heartbeat_skip_cutoff() {
-        return Err(ZmqError::ReceiveError(format!(
-            "PONG not received within {:#?}",
-            heartbeat_config.heartbeat_timeout()
-        )));
+        return Err(ZmqError::HeartBeatRetryFinished(
+            heartbeat_config.heartbeat_timeout(),
+        ));
     } else {
         // Increase the skip counter
         *heartbeat_skip_counter += 1;
