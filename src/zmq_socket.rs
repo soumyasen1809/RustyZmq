@@ -144,7 +144,7 @@ mod tests {
     async fn point_send_receive_tcp() -> Result<(), ZmqError> {
         init_logging();
 
-        let (listener, addr) = get_tcp_listener_with_local_address::<PointSend>().await?;
+        let (listener, addr) = get_tcp_listener_with_local_address().await?;
         let client_sock = zmq_connect::<PointReceive>(&addr, None, false).await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));

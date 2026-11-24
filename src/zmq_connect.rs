@@ -47,7 +47,7 @@ mod tests {
     async fn connect_tcp_address() -> Result<(), ZmqError> {
         init_logging();
 
-        let (listener, addr) = get_tcp_listener_with_local_address::<Push>().await?;
+        let (listener, addr) = get_tcp_listener_with_local_address().await?;
         let client_sock = zmq_connect::<Pull>(&addr, None, false).await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
