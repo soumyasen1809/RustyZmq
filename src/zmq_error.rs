@@ -38,6 +38,9 @@ pub enum ZmqError {
     #[error("Heartbeat error received with reason: {0:#?}")]
     HeartbeatError(String),
 
+    #[error("HeartBeat PONG not received within {0:#?}")]
+    HeartBeatRetryFinished(std::time::Duration),
+
     #[error("Unable to join tokio handle: {0:#?}")]
     JoinHandleError(String),
 

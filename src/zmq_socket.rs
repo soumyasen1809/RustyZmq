@@ -1,14 +1,23 @@
 use crate::{
+    communication_types::comm_trait::CommunicationTrait,
     operations::zmq_message_comm::MessageType,
     socket_types::{
-        address::SocketAddrType, socket_heartbeat_config::SocketHeartBeatConfig,
-        socket_timeout::SocketTimeout, stream::StreamType,
+        address::SocketAddrType, listener::ListenerType,
+        socket_heartbeat_config::SocketHeartBeatConfig, socket_timeout::SocketTimeout,
+        stream::StreamType,
     },
+    zmq_error::ZmqError,
 };
 use std::{marker::PhantomData, sync::Arc, time::Duration};
 use tokio::sync::mpsc;
 
 const STREAM_CHANNEL_BUFFER: usize = 10;
+
+#[derive(Debug)]
+pub(crate) enum ConnectionType {
+    Connect(Box<dyn CommunicationTrait>),
+    Accept(Arc<ListenerType>),
+}
 
 #[derive(Debug)]
 pub struct ZmqSocket<Operation> {
@@ -21,13 +30,15 @@ pub struct ZmqSocket<Operation> {
 
 impl<Operation: Send + Sync> ZmqSocket<Operation> {
     pub(crate) async fn new(
-        stream: StreamType,
+        mut stream: StreamType,
         socket_addr: SocketAddrType,
+        connection_type: ConnectionType,
         heartbeat_config: Option<SocketHeartBeatConfig>,
+        is_reconnection_allowed: bool,
     ) -> Self {
         // | `send_stream_tx` | `ZmqSocket` | Sends outgoing messages into the channel. |
         // | `send_stream_rx` | Connection task | Receives outgoing messages from the channel. |
-        let (send_stream_tx, send_stream_rx) = mpsc::channel(STREAM_CHANNEL_BUFFER);
+        let (send_stream_tx, mut send_stream_rx) = mpsc::channel(STREAM_CHANNEL_BUFFER);
 
         // | `recv_stream_tx` | Connection task | Sends received application messages into the channel. |
         // | `recv_stream_rx` | `ZmqSocket` | Receives messages from the channel. |
@@ -35,10 +46,52 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
 
         tokio::spawn(async move {
             let heartbeat_config = heartbeat_config.unwrap_or_default();
-            let _ = stream
-                .handle_stream_data(send_stream_rx, recv_stream_tx, &heartbeat_config)
+            if let Err(e) = stream
+                .handle_stream_data(&mut send_stream_rx, &recv_stream_tx, &heartbeat_config)
                 .await
-                .inspect_err(|e| tracing::error!(%e));
+                .inspect_err(|e| tracing::error!(%e))
+                && is_reconnection_allowed
+            {
+                // Reconnection - attempt only once
+                if let ZmqError::HeartBeatRetryFinished(_) = e {
+                    match connection_type {
+                        ConnectionType::Connect(comm_type) => {
+                            if let Ok(conn_params) = comm_type
+                                .connect()
+                                .await
+                                .inspect_err(|e| tracing::error!(%e))
+                            {
+                                stream = conn_params.params().0;
+                                let _ = stream
+                                    .handle_stream_data(
+                                        &mut send_stream_rx,
+                                        &recv_stream_tx,
+                                        &heartbeat_config,
+                                    )
+                                    .await
+                                    .inspect_err(|e| tracing::error!(%e));
+                            }
+                        }
+                        ConnectionType::Accept(ln_type) => {
+                            if let Ok(conn_params) = ln_type
+                                .zmq_accept()
+                                .await
+                                .inspect_err(|e| tracing::error!(%e))
+                            {
+                                stream = conn_params.params().0;
+                                let _ = stream
+                                    .handle_stream_data(
+                                        &mut send_stream_rx,
+                                        &recv_stream_tx,
+                                        &heartbeat_config,
+                                    )
+                                    .await
+                                    .inspect_err(|e| tracing::error!(%e));
+                            }
+                        }
+                    }
+                }
+            }
         });
 
         Self {
@@ -81,6 +134,7 @@ mod tests {
             zmq_operations::{PointReceive, PointSend},
         },
         test_utils::{get_tcp_listener_with_local_address, get_temp_path},
+        zmq_accept::zmq_accept,
         zmq_bind::zmq_bind,
         zmq_connect::zmq_connect,
         zmq_error::ZmqError,
@@ -90,13 +144,13 @@ mod tests {
     async fn point_send_receive_tcp() -> Result<(), ZmqError> {
         init_logging();
 
-        let (listener, addr) = get_tcp_listener_with_local_address::<PointSend>().await?;
-        let client_sock = zmq_connect::<PointReceive>(&addr, None).await?;
+        let (listener, addr) = get_tcp_listener_with_local_address().await?;
+        let client_sock = zmq_connect::<PointReceive>(&addr, None, false).await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
         let mut point_client_sock = ZmqPointReceiverSocket::new(client_sock);
 
-        let server_sock = listener.zmq_accept::<PointSend>(None).await?;
+        let server_sock = zmq_accept::<PointSend>(listener, None, false).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
         let request = "Hola";
@@ -117,15 +171,15 @@ mod tests {
 
         let (_temp_dir, temp_path) = get_temp_path()?;
 
-        let listener = zmq_bind::<PointSend>(&temp_path).await?;
+        let listener = zmq_bind(&temp_path).await?;
         tracing::debug!("Listener: {listener:#?}");
 
-        let client_sock = zmq_connect::<PointReceive>(&temp_path, None).await?;
+        let client_sock = zmq_connect::<PointReceive>(&temp_path, None, false).await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(temp_path.contains(&client_sock.socket_addr().address()?));
         let mut point_client_sock = ZmqPointReceiverSocket::new(client_sock);
 
-        let server_sock = listener.zmq_accept::<PointSend>(None).await?;
+        let server_sock = zmq_accept::<PointSend>(listener, None, false).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
         let request = "Hola";

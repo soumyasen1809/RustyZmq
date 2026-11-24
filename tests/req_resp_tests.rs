@@ -9,10 +9,12 @@ use rusty_zmq::{
         req_resp::{ZmqRequestSocket, ZmqResponseSocket},
         zmq_operations::{Req, Resp},
     },
+    zmq_accept::zmq_accept,
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
     zmq_error::ZmqError,
 };
+use std::sync::Arc;
 
 async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     init_logging();
@@ -21,15 +23,15 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     tracing::debug!("{addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<Req>(&addr).await?;
+    let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Resp>(&addr, None).await?;
+    let zmq_sock_client = zmq_connect::<Resp>(&addr, None, false).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let mut point_client_sock = ZmqResponseSocket::new(zmq_sock_client);
 
-    let zmq_sock_server = listener_type.zmq_accept::<Req>(None).await?;
+    let zmq_sock_server = zmq_accept::<Req>(Arc::clone(&listener_type), None, false).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqRequestSocket::new(zmq_sock_server);
 

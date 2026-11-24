@@ -9,10 +9,12 @@ use rusty_zmq::{
         push_pull::{ZmqPullSocket, ZmqPushSocket},
         zmq_operations::{Pull, Push},
     },
+    zmq_accept::zmq_accept,
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
     zmq_error::ZmqError,
 };
+use std::sync::Arc;
 
 async fn push_pull_comm_socket<T: TestCommTypes>() -> Result<(), ZmqError> {
     init_logging();
@@ -21,11 +23,11 @@ async fn push_pull_comm_socket<T: TestCommTypes>() -> Result<(), ZmqError> {
     tracing::debug!("{addr:#?}");
 
     // Server
-    let listener_type = zmq_bind::<Push>(&addr).await?;
+    let listener_type = zmq_bind(&addr).await?;
     let mut push_sock = ZmqPushSocket::new();
 
     // Client - 1
-    let zmq_sock_client1 = zmq_connect::<Pull>(&addr, None).await?;
+    let zmq_sock_client1 = zmq_connect::<Pull>(&addr, None, false).await?;
     let mut pull_sock1 = ZmqPullSocket::new(zmq_sock_client1);
 
     // Network connection establishment is point-to-point.
@@ -35,21 +37,21 @@ async fn push_pull_comm_socket<T: TestCommTypes>() -> Result<(), ZmqError> {
     // which blocks for and returns one specific incoming client stream.
     // A single `accept()` call only establishes one connection handle.
     // Hence, `listener_type.zmq_accept()` needs to be done after each `zmq_connect`
-    let zmq_sock_server = listener_type.zmq_accept(None).await?;
+    let zmq_sock_server = zmq_accept::<Push>(Arc::clone(&listener_type), None, false).await?;
     let client_id1 = push_sock.add_client(zmq_sock_server)?;
 
     // Client - 2
-    let zmq_sock_client2 = zmq_connect::<Pull>(&addr, None).await?;
+    let zmq_sock_client2 = zmq_connect::<Pull>(&addr, None, false).await?;
     let mut pull_sock2 = ZmqPullSocket::new(zmq_sock_client2);
 
-    let zmq_sock_server = listener_type.zmq_accept(None).await?;
+    let zmq_sock_server = zmq_accept(Arc::clone(&listener_type), None, false).await?;
     let client_id2 = push_sock.add_client(zmq_sock_server)?;
 
     // Client - 3
-    let zmq_sock_client3 = zmq_connect::<Pull>(&addr, None).await?;
+    let zmq_sock_client3 = zmq_connect::<Pull>(&addr, None, false).await?;
     let mut pull_sock3 = ZmqPullSocket::new(zmq_sock_client3);
 
-    let zmq_sock_server = listener_type.zmq_accept(None).await?;
+    let zmq_sock_server = zmq_accept(Arc::clone(&listener_type), None, false).await?;
     let _ = push_sock.add_client(zmq_sock_server);
 
     // Server send message

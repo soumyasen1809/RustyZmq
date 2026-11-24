@@ -1,14 +1,14 @@
 use crate::{
-    communication_types::comm_trait::CommunicationTrait,
-    socket_types::{
-        address::SocketAddrType, listener::ListenerType,
-        socket_heartbeat_config::SocketHeartBeatConfig, stream::StreamType,
-    },
+    communication_types::comm_trait::{CommunicationTrait, ZmqConnectParams},
+    socket_types::{address::SocketAddrType, listener::ListenerType, stream::StreamType},
     zmq_error::ZmqError,
-    zmq_socket::ZmqSocket,
 };
 use std::fmt::Debug;
-use tokio::net::{UnixListener, UnixStream, unix::SocketAddr};
+use tokio::{
+    net::{UnixListener, UnixStream, unix::SocketAddr},
+    sync::Mutex,
+};
+use tokio_util::sync::CancellationToken;
 
 #[derive(Debug)]
 pub(crate) struct Ipc {
@@ -27,7 +27,7 @@ impl Ipc {
 }
 
 #[async_trait::async_trait]
-impl<Operation: Send + Sync> CommunicationTrait<Operation> for Ipc {
+impl CommunicationTrait for Ipc {
     fn address(&self) -> Result<&str, ZmqError> {
         if let Some(path) = self.sock_address.as_pathname()
             && let Some(p) = path.to_str()
@@ -43,26 +43,24 @@ impl<Operation: Send + Sync> CommunicationTrait<Operation> for Ipc {
         let listener = UnixListener::bind_addr(&self.sock_address)
             .map_err(|e| ZmqError::BindError(e.to_string()))?;
 
-        Ok(ListenerType::UnixIpcListener(listener))
+        let cancel_token = CancellationToken::new();
+
+        Ok(ListenerType::UnixIpcListener {
+            listener: Mutex::new(Some(listener)),
+            cancel_token,
+        })
     }
 
-    async fn connect(
-        &self,
-        heartbeat_config: Option<SocketHeartBeatConfig>,
-    ) -> Result<ZmqSocket<Operation>, ZmqError> {
+    async fn connect(&self) -> Result<ZmqConnectParams, ZmqError> {
         let stream = UnixStream::connect_addr(&self.sock_address)
             .await
             .map_err(|e| ZmqError::BindError(e.to_string()))?;
-        let addr = std::os::unix::net::SocketAddr::from_pathname(<Self as CommunicationTrait<
-            Operation,
-        >>::address(self)?)
-        .map_err(|e| ZmqError::ConnectError(e.to_string()))?;
+        let addr = std::os::unix::net::SocketAddr::from_pathname(Self::address(self)?)
+            .map_err(|e| ZmqError::ConnectError(e.to_string()))?;
 
-        Ok(ZmqSocket::new(
+        Ok(ZmqConnectParams::new(
             StreamType::UnixStream(stream),
             SocketAddrType::UnixSockAddr(addr),
-            heartbeat_config,
-        )
-        .await)
+        ))
     }
 }
