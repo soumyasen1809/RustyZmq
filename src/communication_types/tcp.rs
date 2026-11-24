@@ -4,7 +4,11 @@ use crate::{
     zmq_error::ZmqError,
 };
 use std::{fmt::Debug, net::SocketAddr, str::FromStr};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::{
+    net::{TcpListener, TcpStream},
+    sync::Mutex,
+};
+use tokio_util::sync::CancellationToken;
 
 #[derive(Debug)]
 pub(crate) struct Tcp {
@@ -28,7 +32,12 @@ impl CommunicationTrait for Tcp {
             .await
             .map_err(|e| ZmqError::BindError(e.to_string()))?;
 
-        Ok(ListenerType::TcpListener(listener))
+        let cancel_token = CancellationToken::new();
+
+        Ok(ListenerType::TcpListener {
+            listener: Mutex::new(Some(listener)),
+            cancel_token,
+        })
     }
 
     async fn connect(&self) -> Result<ZmqConnectParams, ZmqError> {

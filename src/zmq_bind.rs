@@ -16,8 +16,6 @@ pub async fn zmq_bind(address: &impl AsRef<str>) -> Result<Arc<ListenerType>, Zm
 }
 
 pub async fn zmq_unbind(listener: Arc<ListenerType>) -> Result<(), ZmqError> {
-    // Returns the inner value, if the Arc has exactly **one** strong reference.
-    let listener = Arc::try_unwrap(listener)
-        .map_err(|e| ZmqError::BindError(format!("Unable to unbind listener {e:#?}")))?;
+    listener.cancel_token().cancel();
     listener.unbind().await
 }

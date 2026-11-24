@@ -1,10 +1,9 @@
-use std::sync::Arc;
-
 use crate::{
     socket_types::{listener::ListenerType, socket_heartbeat_config::SocketHeartBeatConfig},
     zmq_error::ZmqError,
     zmq_socket::{ConnectionType, ZmqSocket},
 };
+use std::sync::Arc;
 
 pub async fn zmq_accept<Operation>(
     listener: Arc<ListenerType>,

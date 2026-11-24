@@ -4,7 +4,11 @@ use crate::{
     zmq_error::ZmqError,
 };
 use std::fmt::Debug;
-use tokio::net::{UnixListener, UnixStream, unix::SocketAddr};
+use tokio::{
+    net::{UnixListener, UnixStream, unix::SocketAddr},
+    sync::Mutex,
+};
+use tokio_util::sync::CancellationToken;
 
 #[derive(Debug)]
 pub(crate) struct Ipc {
@@ -39,7 +43,12 @@ impl CommunicationTrait for Ipc {
         let listener = UnixListener::bind_addr(&self.sock_address)
             .map_err(|e| ZmqError::BindError(e.to_string()))?;
 
-        Ok(ListenerType::UnixIpcListener(listener))
+        let cancel_token = CancellationToken::new();
+
+        Ok(ListenerType::UnixIpcListener {
+            listener: Mutex::new(Some(listener)),
+            cancel_token,
+        })
     }
 
     async fn connect(&self) -> Result<ZmqConnectParams, ZmqError> {
