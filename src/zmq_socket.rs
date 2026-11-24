@@ -52,32 +52,45 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
                 .inspect_err(|e| tracing::error!(%e))
                 && is_reconnection_allowed
             {
-                // Reconnection
-                if let ZmqError::HeartBeatRetryFinished(_) = e { match connection_type {
-                    ConnectionType::Connect(comm_type) => {
-                        if let Ok(conn_params) = comm_type
-                            .connect()
-                            .await
-                            .inspect_err(|e| tracing::error!(%e))
-                        {
-                            stream = conn_params.params().0;
-                            let _ = stream
-                                .handle_stream_data(
-                                    &mut send_stream_rx,
-                                    &recv_stream_tx,
-                                    &heartbeat_config,
-                                )
+                // Reconnection - attempt only once
+                if let ZmqError::HeartBeatRetryFinished(_) = e {
+                    match connection_type {
+                        ConnectionType::Connect(comm_type) => {
+                            if let Ok(conn_params) = comm_type
+                                .connect()
                                 .await
-                                .inspect_err(|e| tracing::error!(%e));
+                                .inspect_err(|e| tracing::error!(%e))
+                            {
+                                stream = conn_params.params().0;
+                                let _ = stream
+                                    .handle_stream_data(
+                                        &mut send_stream_rx,
+                                        &recv_stream_tx,
+                                        &heartbeat_config,
+                                    )
+                                    .await
+                                    .inspect_err(|e| tracing::error!(%e));
+                            }
+                        }
+                        ConnectionType::Accept(ln_type) => {
+                            if let Ok(conn_params) = ln_type
+                                .zmq_accept()
+                                .await
+                                .inspect_err(|e| tracing::error!(%e))
+                            {
+                                stream = conn_params.params().0;
+                                let _ = stream
+                                    .handle_stream_data(
+                                        &mut send_stream_rx,
+                                        &recv_stream_tx,
+                                        &heartbeat_config,
+                                    )
+                                    .await
+                                    .inspect_err(|e| tracing::error!(%e));
+                            }
                         }
                     }
-                    ConnectionType::Accept(ln_type) => {
-                        let _ = ln_type
-                            .zmq_accept()
-                            .await
-                            .inspect_err(|e| tracing::error!(%e));
-                    }
-                } }
+                }
             }
         });
 
