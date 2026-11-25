@@ -161,6 +161,7 @@ impl StreamType {
                                 .await?;
                             } else {
                                 ping_send_instance = None;    // reset the value to the current instance
+                                heartbeat_skip_counter = 0;   // reset the heartbeat skip counter
                             }
                         },
                         MessageType::Data(d) => {
