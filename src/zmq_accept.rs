@@ -1,5 +1,8 @@
 use crate::{
-    socket_types::{listener::ListenerType, socket_heartbeat_config::SocketHeartBeatConfig},
+    socket_types::{
+        listener::ListenerType, reconnection::ReconnectionPolicy,
+        socket_heartbeat_config::SocketHeartBeatConfig,
+    },
     zmq_error::ZmqError,
     zmq_socket::{ConnectionType, ZmqSocket},
 };
@@ -8,7 +11,7 @@ use std::sync::Arc;
 pub async fn zmq_accept<Operation>(
     listener: Arc<ListenerType>,
     heartbeat_config: Option<SocketHeartBeatConfig>,
-    is_reconnection_allowed: bool,
+    reconnection_policy: ReconnectionPolicy,
 ) -> Result<ZmqSocket<Operation>, ZmqError>
 where
     Operation: std::fmt::Debug + Send + Sync,
@@ -23,7 +26,7 @@ where
         socket_addr,
         ConnectionType::Accept(listener),
         heartbeat_config,
-        is_reconnection_allowed,
+        reconnection_policy,
     )
     .await)
 }
