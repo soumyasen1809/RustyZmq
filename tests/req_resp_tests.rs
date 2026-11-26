@@ -9,6 +9,7 @@ use rusty_zmq::{
         req_resp::{ZmqRequestSocket, ZmqResponseSocket},
         zmq_operations::{Req, Resp},
     },
+    socket_types::reconnection::ReconnectionPolicy,
     zmq_accept::zmq_accept,
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
@@ -26,12 +27,13 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Resp>(&addr, None, false).await?;
+    let zmq_sock_client = zmq_connect::<Resp>(&addr, None, ReconnectionPolicy::None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let mut point_client_sock = ZmqResponseSocket::new(zmq_sock_client);
 
-    let zmq_sock_server = zmq_accept::<Req>(Arc::clone(&listener_type), None, false).await?;
+    let zmq_sock_server =
+        zmq_accept::<Req>(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqRequestSocket::new(zmq_sock_server);
 

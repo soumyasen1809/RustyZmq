@@ -2,7 +2,7 @@ use crate::{
     communication_types::comm_trait::CommunicationTrait,
     operations::zmq_message_comm::MessageType,
     socket_types::{
-        address::SocketAddrType, listener::ListenerType,
+        address::SocketAddrType, listener::ListenerType, reconnection::ReconnectionPolicy,
         socket_heartbeat_config::SocketHeartBeatConfig, socket_timeout::SocketTimeout,
         stream::StreamType,
     },
@@ -34,7 +34,7 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
         socket_addr: SocketAddrType,
         connection_type: ConnectionType,
         heartbeat_config: Option<SocketHeartBeatConfig>,
-        is_reconnection_allowed: bool,
+        reconnection_policy: ReconnectionPolicy,
     ) -> Self {
         // | `send_stream_tx` | `ZmqSocket` | Sends outgoing messages into the channel. |
         // | `send_stream_rx` | Connection task | Receives outgoing messages from the channel. |
@@ -50,9 +50,9 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
                 .handle_stream_data(&mut send_stream_rx, &recv_stream_tx, &heartbeat_config)
                 .await
                 .inspect_err(|e| tracing::error!(%e))
-                && is_reconnection_allowed
+                && matches!(reconnection_policy, ReconnectionPolicy::Once)
             {
-                // Reconnection - attempt only once
+                // Reconnection - attempt based on ReconnectionPolicy
                 if let ZmqError::HeartBeatRetryFinished(_) = e {
                     match connection_type {
                         ConnectionType::Connect(comm_type) => {
@@ -138,6 +138,7 @@ mod tests {
         zmq_bind::zmq_bind,
         zmq_connect::zmq_connect,
         zmq_error::ZmqError,
+        zmq_socket::ReconnectionPolicy,
     };
 
     #[tokio::test]
@@ -145,12 +146,13 @@ mod tests {
         init_logging();
 
         let (listener, addr) = get_tcp_listener_with_local_address().await?;
-        let client_sock = zmq_connect::<PointReceive>(&addr, None, false).await?;
+        let client_sock =
+            zmq_connect::<PointReceive>(&addr, None, ReconnectionPolicy::None).await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
         let mut point_client_sock = ZmqPointReceiverSocket::new(client_sock);
 
-        let server_sock = zmq_accept::<PointSend>(listener, None, false).await?;
+        let server_sock = zmq_accept::<PointSend>(listener, None, ReconnectionPolicy::None).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
         let request = "Hola";
@@ -174,12 +176,13 @@ mod tests {
         let listener = zmq_bind(&temp_path).await?;
         tracing::debug!("Listener: {listener:#?}");
 
-        let client_sock = zmq_connect::<PointReceive>(&temp_path, None, false).await?;
+        let client_sock =
+            zmq_connect::<PointReceive>(&temp_path, None, ReconnectionPolicy::None).await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(temp_path.contains(&client_sock.socket_addr().address()?));
         let mut point_client_sock = ZmqPointReceiverSocket::new(client_sock);
 
-        let server_sock = zmq_accept::<PointSend>(listener, None, false).await?;
+        let server_sock = zmq_accept::<PointSend>(listener, None, ReconnectionPolicy::None).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
         let request = "Hola";

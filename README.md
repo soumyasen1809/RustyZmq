@@ -257,11 +257,16 @@ Both `zmq_connect()` and `zmq_accept()` accept an optional heartbeat configurati
 
 Reconnection behaviour:
 
-- Reconnection is disabled when `is_reconnection_allowed` is `false`.
-- When enabled, reconnection is attempted after heartbeat retries are exhausted.
+ReconnectionPolicy:
+| Policy | Behaviour |
+|---|---|
+| Disabled | Never attempt reconnection |
+| Once | Attempt one reconnection after heartbeat retry exhaustion |
+
+- Reconnection is disabled when `ReconnectionPolicy` is `None`.
+- When `Once`, reconnection is attempted once after heartbeat retries are exhausted.
 - A connecting socket establishes a new connection using its original communication type.
 - An accepting socket waits for a new connection using its original listener.
-- The implementation currently attempts reconnection only once.
 - The existing application communication channels are reused for the replacement connection.
 
 Reconnection is currently limited to heartbeat retry exhaustion. Other connection and I/O errors do not trigger the reconnection mechanism.

@@ -9,7 +9,9 @@ use rusty_zmq::{
         point_send_receive::{ZmqPointReceiverSocket, ZmqPointSenderSocket},
         zmq_operations::{PointReceive, PointSend},
     },
-    socket_types::socket_heartbeat_config::SocketHeartBeatConfig,
+    socket_types::{
+        reconnection::ReconnectionPolicy, socket_heartbeat_config::SocketHeartBeatConfig,
+    },
     zmq_accept::zmq_accept,
     zmq_bind::{zmq_bind, zmq_unbind},
     zmq_connect::zmq_connect,
@@ -31,12 +33,14 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<PointReceive>(&addr, None, false).await?;
+    let zmq_sock_client =
+        zmq_connect::<PointReceive>(&addr, None, ReconnectionPolicy::None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
 
-    let zmq_sock_server = zmq_accept::<PointSend>(Arc::clone(&listener_type), None, false).await?;
+    let zmq_sock_server =
+        zmq_accept::<PointSend>(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
@@ -77,7 +81,8 @@ async fn send_receive_timeout_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let mut zmq_sock_client = zmq_connect::<PointReceive>(&addr, None, false).await?;
+    let mut zmq_sock_client =
+        zmq_connect::<PointReceive>(&addr, None, ReconnectionPolicy::None).await?;
     zmq_sock_client.set_receive_timeout(TIMEOUT_DURATION);
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
@@ -122,7 +127,8 @@ async fn send_receive_heartbeat_exponential_retry<T: TestCommTypes>() -> Result<
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<PointReceive>(&addr, None, false).await?;
+    let zmq_sock_client =
+        zmq_connect::<PointReceive>(&addr, None, ReconnectionPolicy::None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
@@ -134,7 +140,7 @@ async fn send_receive_heartbeat_exponential_retry<T: TestCommTypes>() -> Result<
     let zmq_sock_server = zmq_accept::<PointSend>(
         Arc::clone(&listener_type),
         Some(server_heartbeat_config),
-        false,
+        ReconnectionPolicy::None,
     )
     .await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
@@ -190,7 +196,8 @@ async fn send_receive_reconnection<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<PointReceive>(&addr, None, true).await?;
+    let zmq_sock_client =
+        zmq_connect::<PointReceive>(&addr, None, ReconnectionPolicy::Once).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
@@ -202,7 +209,7 @@ async fn send_receive_reconnection<T: TestCommTypes>() -> Result<(), ZmqError> {
     let zmq_sock_server = zmq_accept::<PointSend>(
         Arc::clone(&listener_type),
         Some(server_heartbeat_config),
-        true,
+        ReconnectionPolicy::Once,
     )
     .await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
@@ -267,12 +274,14 @@ async fn send_receive_drop_client<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<PointReceive>(&addr, None, false).await?;
+    let zmq_sock_client =
+        zmq_connect::<PointReceive>(&addr, None, ReconnectionPolicy::None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
 
-    let zmq_sock_server = zmq_accept::<PointSend>(Arc::clone(&listener_type), None, false).await?;
+    let zmq_sock_server =
+        zmq_accept::<PointSend>(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
