@@ -96,101 +96,126 @@ impl StreamType {
         }
     }
 
+    // Takes ownership of self
     pub(crate) async fn handle_stream_data(
         self,
         send_stream_rx: &mut mpsc::Receiver<MessageType>,
         recv_stream_tx: &mpsc::Sender<Arc<[u8]>>,
         heartbeat_config: &SocketHeartBeatConfig,
     ) -> Result<(), ZmqError> {
-        let (mut read_stream, mut write_steam) = self.split();
-        let mut heartbeat_interval = tokio::time::interval(heartbeat_config.heartbeat_interval());
-        let mut ping_send_instance = None;
-        let mut heartbeat_skip_counter = 0_u32;
+        let (read_stream, write_steam) = self.split();
+        stream_data_read_write(
+            read_stream,
+            write_steam,
+            send_stream_rx,
+            recv_stream_tx,
+            heartbeat_config,
+        )
+        .await
+    }
+}
 
-        let mut read_frame = ReadFrame::new();
+// Since `handle_stream_data` takes ownership of self,
+// `stream_data_read_write` also takes ownership of
+// `read_stream` and `write_stream`
+async fn stream_data_read_write<R, W>(
+    mut read_stream: R,
+    mut write_stream: W,
+    send_stream_rx: &mut mpsc::Receiver<MessageType>,
+    recv_stream_tx: &mpsc::Sender<Arc<[u8]>>,
+    heartbeat_config: &SocketHeartBeatConfig,
+) -> Result<(), ZmqError>
+where
+    R: AsyncRead + std::marker::Unpin,
+    W: AsyncWrite + std::marker::Unpin,
+{
+    let mut heartbeat_interval = tokio::time::interval(heartbeat_config.heartbeat_interval());
+    let mut ping_send_instance = None;
+    let mut heartbeat_skip_counter = 0_u32;
 
-        loop {
-            // Calculate exponential backoff at the start of the loop
-            let heartbeat_retry_timeout = heartbeat_config
-                .reconnection_backoff()
-                .checked_mul(2_u32.pow(heartbeat_skip_counter))
-                .ok_or(ZmqError::ReceiveError(
-                    "Unable to scale Reconnection backoff timer with heartbeat skip counter"
-                        .to_string(),
-                ))?;
+    let mut read_frame = ReadFrame::new();
 
-            tokio::select! {
-                // Application message from send_stream_rx:
-                // Write it to the TCP connection.
-                recv_data = send_stream_rx.recv() => {
-                    // Write to TCP
-                    match recv_data {
-                        Some(data_bytes) => {
-                            write_message_type_data(&mut write_steam, data_bytes).await?;
-                        }
-                        None => {
-                            return Ok(());
-                        }
+    loop {
+        // Calculate exponential backoff at the start of the loop
+        let heartbeat_retry_timeout = heartbeat_config
+            .reconnection_backoff()
+            .checked_mul(2_u32.pow(heartbeat_skip_counter))
+            .ok_or(ZmqError::ReceiveError(
+                "Unable to scale Reconnection backoff timer with heartbeat skip counter"
+                    .to_string(),
+            ))?;
+
+        tokio::select! {
+            // Application message from send_stream_rx:
+            // Write it to the TCP connection.
+            recv_data = send_stream_rx.recv() => {
+                // Write to TCP
+                match recv_data {
+                    Some(data_bytes) => {
+                        write_message_type_data(&mut write_stream, data_bytes).await?;
                     }
-                },
-
-                // Incoming MessageType:
-                // PING -> write PONG directly.
-                // PONG -> update heartbeat status.
-                // DATA -> forward through recv_stream_tx.
-                msg = read_frame.recv_incoming_data(&mut read_stream) => {
-                    // Check what MessageType is received
-                    match msg? {
-                        MessageType::HeartBeatPing => {
-                            write_message_type_data(&mut write_steam, MessageType::HeartBeatPong).await?;
-                        },
-                        MessageType::HeartBeatPong => {
-                            // If Pong returns after the HEARTBEAT_THRESHOLD, then
-                            // mark connection as unresponsive
-                            let pong_recv_interval = Instant::now()
-                                - ping_send_instance.ok_or(ZmqError::HeartbeatError(
-                                    "Old heartbeat instant not found".to_string(),
-                                ))?;
-                            if pong_recv_interval > heartbeat_config.heartbeat_timeout() + heartbeat_retry_timeout {
-                                retry_exponential_backoff(
-                                    &mut write_steam,
-                                    &mut heartbeat_skip_counter,
-                                    &mut ping_send_instance,
-                                    heartbeat_config,
-                                )
-                                .await?;
-                            } else {
-                                ping_send_instance = None;    // reset the value to the current instance
-                                heartbeat_skip_counter = 0;   // reset the heartbeat skip counter
-                            }
-                        },
-                        MessageType::Data(d) => {
-                            recv_stream_tx.send(d).await.map_err(|e| ZmqError::SendError(e.to_string()))?;
-                        },
+                    None => {
+                        return Ok(());
                     }
-                },
+                }
+            },
 
-                // Heartbeat tick - Write PING directly.
-                _ = heartbeat_interval.tick(), if ping_send_instance.is_none() => {
-                    // Write to TCP - PING
-                    write_message_type_data(&mut write_steam, MessageType::HeartBeatPing).await?;
-                    // Record the timestamp of receiving the ping
-                    ping_send_instance = Some(Instant::now());
-                },
+            // Incoming MessageType:
+            // PING -> write PONG directly.
+            // PONG -> update heartbeat status.
+            // DATA -> forward through recv_stream_tx.
+            msg = read_frame.recv_incoming_data(&mut read_stream) => {
+                // Check what MessageType is received
+                match msg? {
+                    MessageType::HeartBeatPing => {
+                        write_message_type_data(&mut write_stream, MessageType::HeartBeatPong).await?;
+                    },
+                    MessageType::HeartBeatPong => {
+                        // If Pong returns after the HEARTBEAT_THRESHOLD, then
+                        // mark connection as unresponsive
+                        let pong_recv_interval = Instant::now()
+                            - ping_send_instance.ok_or(ZmqError::HeartbeatError(
+                                "Old heartbeat instant not found".to_string(),
+                            ))?;
+                        if pong_recv_interval > heartbeat_config.heartbeat_timeout() + heartbeat_retry_timeout {
+                            retry_exponential_backoff(
+                                &mut write_stream,
+                                &mut heartbeat_skip_counter,
+                                &mut ping_send_instance,
+                                heartbeat_config,
+                            )
+                            .await?;
+                        } else {
+                            ping_send_instance = None;    // reset the value to the current instance
+                            heartbeat_skip_counter = 0;   // reset the heartbeat skip counter
+                        }
+                    },
+                    MessageType::Data(d) => {
+                        recv_stream_tx.send(d).await.map_err(|e| ZmqError::SendError(e.to_string()))?;
+                    },
+                }
+            },
 
-                // Sleep for Heartbeat threshold - If no heartbeat returns within this threshold, disconnect client
-                _ = tokio::time::sleep_until(
-                    ping_send_instance.unwrap_or(Instant::now()) + heartbeat_config.heartbeat_timeout() + heartbeat_retry_timeout,
-                ) => {
-                    retry_exponential_backoff(
-                        &mut write_steam,
-                        &mut heartbeat_skip_counter,
-                        &mut ping_send_instance,
-                        heartbeat_config,
-                    )
-                    .await?;
-            }}
-        }
+            // Heartbeat tick - Write PING directly.
+            _ = heartbeat_interval.tick(), if ping_send_instance.is_none() => {
+                // Write to TCP - PING
+                write_message_type_data(&mut write_stream, MessageType::HeartBeatPing).await?;
+                // Record the timestamp of receiving the ping
+                ping_send_instance = Some(Instant::now());
+            },
+
+            // Sleep for Heartbeat threshold - If no heartbeat returns within this threshold, disconnect client
+            _ = tokio::time::sleep_until(
+                ping_send_instance.unwrap_or(Instant::now()) + heartbeat_config.heartbeat_timeout() + heartbeat_retry_timeout,
+            ) => {
+                retry_exponential_backoff(
+                    &mut write_stream,
+                    &mut heartbeat_skip_counter,
+                    &mut ping_send_instance,
+                    heartbeat_config,
+                )
+                .await?;
+        }}
     }
 }
 
