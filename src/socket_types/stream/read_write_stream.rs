@@ -164,3 +164,55 @@ where
         .await
         .map_err(|e| ZmqError::SendError(e.to_string()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MAX_BUF_SIZE_DUPLEX: usize = 64;
+    const TEST_CHANNEL_BUFFER: usize = 4;
+
+    #[tokio::test]
+    async fn handle_stream_io() -> Result<(), ZmqError> {
+        let (endpoint_a, mut endpoint_b) = tokio::io::duplex(MAX_BUF_SIZE_DUPLEX);
+        let (server, client) = tokio::io::split(endpoint_a);
+        let (send_stream_tx, mut send_stream_rx) = mpsc::channel(TEST_CHANNEL_BUFFER);
+        let (recv_stream_tx, mut recv_stream_rx) = mpsc::channel(TEST_CHANNEL_BUFFER);
+        let heartbeat_config = SocketHeartBeatConfig::new();
+
+        let task = tokio::spawn(async move {
+            stream_data_read_write(
+                server,
+                client,
+                &mut send_stream_rx,
+                &recv_stream_tx,
+                &heartbeat_config,
+            )
+            .await
+        });
+
+        let payload = b"Hello";
+        let header = (payload.len() as u64).to_be_bytes();
+        endpoint_b
+            .write_all(&header)
+            .await
+            .map_err(|e| ZmqError::SocketTypeError(e.to_string()))?;
+        endpoint_b
+            .write_all(payload)
+            .await
+            .map_err(|e| ZmqError::SocketTypeError(e.to_string()))?;
+
+        let received_val = recv_stream_rx
+            .recv()
+            .await
+            .ok_or(ZmqError::ReceiveError("Received no data".to_string()))?;
+        assert_eq!(received_val.as_ref(), payload);
+
+        drop(send_stream_tx);
+
+        task.await
+            .map_err(|e| ZmqError::JoinHandleError(e.to_string()))??;
+
+        Ok(())
+    }
+}
