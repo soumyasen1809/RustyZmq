@@ -1,124 +1,19 @@
 use crate::{
     operations::zmq_message_comm::MessageType,
-    socket_types::socket_heartbeat_config::SocketHeartBeatConfig, zmq_error::ZmqError,
+    socket_types::{socket_heartbeat_config::SocketHeartBeatConfig, stream::read_frame::ReadFrame},
+    zmq_error::ZmqError,
 };
-use std::{array::TryFromSliceError, sync::Arc};
+use std::sync::Arc;
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
+    io::{AsyncRead, AsyncWrite, AsyncWriteExt},
     sync::mpsc,
     time::Instant,
 };
 
-const HEADER_LEN: usize = 8;
-const BUFFER_CAPACITY: usize = 1024;
-
-#[derive(Debug)]
-pub enum StreamType {
-    UnixStream(tokio::net::UnixStream),
-    TcpStream(tokio::net::TcpStream),
-}
-
-#[derive(Debug)]
-pub(crate) enum ReaderStreamType {
-    UnixReaderStream(tokio::net::unix::OwnedReadHalf),
-    TCPReaderStream(tokio::net::tcp::OwnedReadHalf),
-}
-
-impl AsyncRead for ReaderStreamType {
-    fn poll_read(
-        self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-        buf: &mut tokio::io::ReadBuf<'_>,
-    ) -> std::task::Poll<std::io::Result<()>> {
-        match self.get_mut() {
-            Self::TCPReaderStream(r) => std::pin::Pin::new(r).poll_read(cx, buf),
-            Self::UnixReaderStream(r) => std::pin::Pin::new(r).poll_read(cx, buf),
-        }
-    }
-}
-
-#[derive(Debug)]
-pub(crate) enum WriterStreamType {
-    UnixWriterStream(tokio::net::unix::OwnedWriteHalf),
-    TCPWriterStream(tokio::net::tcp::OwnedWriteHalf),
-}
-
-impl AsyncWrite for WriterStreamType {
-    fn poll_write(
-        self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-        buf: &[u8],
-    ) -> std::task::Poll<std::io::Result<usize>> {
-        match self.get_mut() {
-            Self::TCPWriterStream(w) => std::pin::Pin::new(w).poll_write(cx, buf),
-            Self::UnixWriterStream(w) => std::pin::Pin::new(w).poll_write(cx, buf),
-        }
-    }
-
-    fn poll_flush(
-        self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<std::io::Result<()>> {
-        match self.get_mut() {
-            Self::TCPWriterStream(w) => std::pin::Pin::new(w).poll_flush(cx),
-            Self::UnixWriterStream(w) => std::pin::Pin::new(w).poll_flush(cx),
-        }
-    }
-
-    fn poll_shutdown(
-        self: std::pin::Pin<&mut Self>,
-        cx: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<std::io::Result<()>> {
-        match self.get_mut() {
-            Self::TCPWriterStream(w) => std::pin::Pin::new(w).poll_shutdown(cx),
-            Self::UnixWriterStream(w) => std::pin::Pin::new(w).poll_shutdown(cx),
-        }
-    }
-}
-
-impl StreamType {
-    pub(crate) fn split(self) -> (ReaderStreamType, WriterStreamType) {
-        match self {
-            Self::TcpStream(tcp) => {
-                let (r_half, w_half) = tcp.into_split();
-                (
-                    ReaderStreamType::TCPReaderStream(r_half),
-                    WriterStreamType::TCPWriterStream(w_half),
-                )
-            }
-            Self::UnixStream(unix) => {
-                let (r_half, w_half) = unix.into_split();
-                (
-                    ReaderStreamType::UnixReaderStream(r_half),
-                    WriterStreamType::UnixWriterStream(w_half),
-                )
-            }
-        }
-    }
-
-    // Takes ownership of self
-    pub(crate) async fn handle_stream_data(
-        self,
-        send_stream_rx: &mut mpsc::Receiver<MessageType>,
-        recv_stream_tx: &mpsc::Sender<Arc<[u8]>>,
-        heartbeat_config: &SocketHeartBeatConfig,
-    ) -> Result<(), ZmqError> {
-        let (read_stream, write_steam) = self.split();
-        stream_data_read_write(
-            read_stream,
-            write_steam,
-            send_stream_rx,
-            recv_stream_tx,
-            heartbeat_config,
-        )
-        .await
-    }
-}
-
 // Since `handle_stream_data` takes ownership of self,
 // `stream_data_read_write` also takes ownership of
 // `read_stream` and `write_stream`
-async fn stream_data_read_write<R, W>(
+pub(crate) async fn stream_data_read_write<R, W>(
     mut read_stream: R,
     mut write_stream: W,
     send_stream_rx: &mut mpsc::Receiver<MessageType>,
@@ -268,77 +163,4 @@ where
         .write_all(buf.as_slice())
         .await
         .map_err(|e| ZmqError::SendError(e.to_string()))
-}
-
-#[derive(Debug)]
-pub(crate) struct ReadFrame {
-    buf: [u8; HEADER_LEN + BUFFER_CAPACITY],
-    bytes_filled: usize,
-}
-
-impl ReadFrame {
-    pub(crate) fn new() -> Self {
-        Self {
-            buf: [0_u8; HEADER_LEN + BUFFER_CAPACITY],
-            bytes_filled: 0,
-        }
-    }
-
-    pub(crate) async fn recv_incoming_data<R>(
-        &mut self,
-        reader: &mut R,
-    ) -> Result<MessageType, ZmqError>
-    where
-        R: AsyncRead + std::marker::Unpin,
-    {
-        while self.bytes_filled < HEADER_LEN {
-            let read_bytes_len = reader
-                .read(&mut self.buf[self.bytes_filled..HEADER_LEN])
-                .await
-                .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
-            if read_bytes_len == 0 {
-                return Err(ZmqError::ConnectError("Connection closed".to_string()));
-            }
-            self.bytes_filled += read_bytes_len;
-        }
-
-        let receive_header_len = u64::from_be_bytes(
-            self.buf[..HEADER_LEN]
-                .try_into()
-                .map_err(|e: TryFromSliceError| ZmqError::ConversionError(e.to_string()))?,
-        ); // Convert from the received header_bytes to u64 type
-        let recv_buf_msg_size = usize::try_from(receive_header_len)
-            .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
-        if recv_buf_msg_size > BUFFER_CAPACITY {
-            return Err(ZmqError::ReceiveError(format!(
-                "Receive data len: {recv_buf_msg_size} will not fit buffer of len: {}",
-                self.buf.len()
-            )));
-        }
-
-        let total_buf_len = HEADER_LEN + recv_buf_msg_size;
-
-        while self.bytes_filled < total_buf_len {
-            let read_bytes_len = reader
-                .read(&mut self.buf[self.bytes_filled..total_buf_len])
-                .await
-                .map_err(|e| ZmqError::ReceiveError(e.to_string()))?;
-            if read_bytes_len == 0 {
-                return Err(ZmqError::ConnectError("Connection closed".to_string()));
-            }
-            self.bytes_filled += read_bytes_len;
-        }
-
-        let payload = &self.buf[HEADER_LEN..total_buf_len];
-        let msg_type =
-            match str::from_utf8(payload).map_err(|e| ZmqError::ConversionError(e.to_string()))? {
-                "PING" => MessageType::HeartBeatPing,
-                "PONG" => MessageType::HeartBeatPong,
-                _ => MessageType::Data(Arc::from(payload)),
-            };
-
-        self.bytes_filled = 0; // Reset bytes_filled after processing a frame
-
-        Ok(msg_type)
-    }
 }

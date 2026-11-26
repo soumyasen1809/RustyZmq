@@ -4,7 +4,7 @@ use crate::{
     socket_types::{
         address::SocketAddrType, listener::ListenerType, reconnection::ReconnectionPolicy,
         socket_heartbeat_config::SocketHeartBeatConfig, socket_timeout::SocketTimeout,
-        stream::StreamType,
+        stream::stream_type::StreamType,
     },
     zmq_error::ZmqError,
 };

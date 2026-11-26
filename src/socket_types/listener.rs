@@ -1,6 +1,6 @@
 use crate::{
     communication_types::comm_trait::ZmqConnectParams,
-    socket_types::{address::SocketAddrType, stream::StreamType},
+    socket_types::{address::SocketAddrType, stream::stream_type::StreamType},
     zmq_error::ZmqError,
 };
 use tokio::net::unix::SocketAddr;
