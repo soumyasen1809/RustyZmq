@@ -41,7 +41,7 @@ where
             ))?;
 
         tokio::select! {
-            // Application message from send_stream_rx:
+            // Application message from send_stream_tx:
             // Write it to the TCP connection.
             recv_data = send_stream_rx.recv() => {
                 // Write to TCP
@@ -168,12 +168,15 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tokio::io::AsyncReadExt;
 
     const MAX_BUF_SIZE_DUPLEX: usize = 64;
     const TEST_CHANNEL_BUFFER: usize = 4;
+    const MAX_PAYLOAD_SIZE: usize = 1024;
+    const HEADER_LEN: usize = 8;
 
     #[tokio::test]
-    async fn handle_stream_io() -> Result<(), ZmqError> {
+    async fn handle_stream_from_peer() -> Result<(), ZmqError> {
         let (endpoint_a, mut endpoint_b) = tokio::io::duplex(MAX_BUF_SIZE_DUPLEX);
         let (server, client) = tokio::io::split(endpoint_a);
         let (send_stream_tx, mut send_stream_rx) = mpsc::channel(TEST_CHANNEL_BUFFER);
@@ -207,6 +210,53 @@ mod tests {
             .await
             .ok_or(ZmqError::ReceiveError("Received no data".to_string()))?;
         assert_eq!(received_val.as_ref(), payload);
+
+        drop(send_stream_tx);
+
+        task.await
+            .map_err(|e| ZmqError::JoinHandleError(e.to_string()))??;
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn handle_stream_to_peer() -> Result<(), ZmqError> {
+        let (endpoint_a, mut endpoint_b) = tokio::io::duplex(MAX_BUF_SIZE_DUPLEX);
+        let (server, client) = tokio::io::split(endpoint_a);
+        let (send_stream_tx, mut send_stream_rx) = mpsc::channel(TEST_CHANNEL_BUFFER);
+        let (recv_stream_tx, _recv_stream_rx) = mpsc::channel(TEST_CHANNEL_BUFFER);
+        let heartbeat_config = SocketHeartBeatConfig::new();
+
+        let task = tokio::spawn(async move {
+            stream_data_read_write(
+                server,
+                client,
+                &mut send_stream_rx,
+                &recv_stream_tx,
+                &heartbeat_config,
+            )
+            .await
+        });
+
+        let payload = b"Hello";
+        send_stream_tx
+            .send(MessageType::Data(Arc::new(*payload)))
+            .await
+            .map_err(|e| ZmqError::SendError(e.to_string()))?;
+
+        let mut header = [0_u8; HEADER_LEN];
+        endpoint_b
+            .read_exact(&mut header[..HEADER_LEN])
+            .await
+            .map_err(|e| ZmqError::SocketTypeError(e.to_string()))?;
+        let payload_size = usize::try_from(u64::from_be_bytes(header))
+            .map_err(|e| ZmqError::ConversionError(e.to_string()))?;
+        let mut buf = [0_u8; MAX_PAYLOAD_SIZE];
+        endpoint_b
+            .read_exact(&mut buf[..payload_size])
+            .await
+            .map_err(|e| ZmqError::SocketTypeError(e.to_string()))?;
+        assert_eq!(&buf[..payload_size], payload);
 
         drop(send_stream_tx);
 
