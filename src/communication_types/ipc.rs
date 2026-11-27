@@ -1,6 +1,8 @@
 use crate::{
     communication_types::comm_trait::{CommunicationTrait, ZmqConnectParams},
-    socket_types::{address::SocketAddrType, listener::ListenerType, stream::StreamType},
+    socket_types::{
+        address::SocketAddrType, listener::ListenerType, stream::stream_type::StreamType,
+    },
     zmq_error::ZmqError,
 };
 use std::fmt::Debug;

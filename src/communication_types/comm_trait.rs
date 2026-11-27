@@ -1,5 +1,7 @@
 use crate::{
-    socket_types::{address::SocketAddrType, listener::ListenerType, stream::StreamType},
+    socket_types::{
+        address::SocketAddrType, listener::ListenerType, stream::stream_type::StreamType,
+    },
     zmq_error::ZmqError,
 };
 use std::fmt::Debug;
