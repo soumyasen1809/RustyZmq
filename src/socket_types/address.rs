@@ -1,5 +1,3 @@
-#[cfg(feature = "fake_comm")]
-use crate::communication_types::comm_trait::FAKE_COMM_ADDR;
 use crate::zmq_error::ZmqError;
 
 #[derive(Debug)]
@@ -7,7 +5,7 @@ pub enum SocketAddrType {
     UnixSockAddr(std::os::unix::net::SocketAddr),
     TcpSockAddr(std::net::SocketAddr),
     #[cfg(feature = "fake_comm")]
-    FakeCommAddr,
+    FakeCommAddr(String),
 }
 
 impl SocketAddrType {
@@ -24,7 +22,7 @@ impl SocketAddrType {
                 Ok(path.to_string())
             }
             #[cfg(feature = "fake_comm")]
-            Self::FakeCommAddr => Ok(FAKE_COMM_ADDR.to_string()),
+            Self::FakeCommAddr(fake_addr) => Ok(fake_addr.to_string()),
         }
     }
 }

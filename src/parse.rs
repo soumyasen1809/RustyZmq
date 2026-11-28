@@ -1,10 +1,11 @@
 #[cfg(feature = "fake_comm")]
-use crate::communication_types::comm_trait::FakeCommProcess;
+use crate::communication_types::fake_comm::FakeCommProcess;
 use crate::{
     communication_types::{comm_trait::CommunicationTrait, ipc::Ipc, tcp::Tcp},
     zmq_error::ZmqError,
 };
 
+#[allow(unreachable_code, reason = "cfg gating returns a fake comm_type early")]
 pub(crate) fn parse_address(
     address: &impl AsRef<str>,
 ) -> Result<Box<dyn CommunicationTrait>, ZmqError> {
@@ -21,9 +22,10 @@ pub(crate) fn parse_address(
             "tcp" => Ok(Box::new(Tcp::new(addr.to_string()))),
             e => Err(ZmqError::SocketTypeError(e.to_string())),
         };
-        return comm_type;
+        comm_type
+    } else {
+        Err(ZmqError::SocketTypeError("None".to_string()))
     }
-    Err(ZmqError::SocketTypeError("None".to_string()))
 }
 
 #[cfg(test)]

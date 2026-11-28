@@ -14,6 +14,7 @@ use tokio::{
     sync::mpsc,
 };
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug)]
 pub enum StreamType {
     UnixStream(tokio::net::UnixStream),
@@ -22,6 +23,7 @@ pub enum StreamType {
     FakeCommStream(DuplexStream),
 }
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug)]
 pub(crate) enum ReaderStreamType {
     UnixReaderStream(tokio::net::unix::OwnedReadHalf),
@@ -45,6 +47,7 @@ impl AsyncRead for ReaderStreamType {
     }
 }
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug)]
 pub(crate) enum WriterStreamType {
     UnixWriterStream(tokio::net::unix::OwnedWriteHalf),
