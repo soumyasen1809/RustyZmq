@@ -1,3 +1,5 @@
+#[cfg(feature = "fake_comm")]
+use crate::communication_types::comm_trait::FAKE_COMM_ADDR;
 use crate::{
     communication_types::comm_trait::ZmqConnectParams,
     socket_types::{address::SocketAddrType, stream::stream_type::StreamType},
@@ -16,6 +18,8 @@ pub enum ListenerType {
         listener: tokio::sync::Mutex<Option<tokio::net::TcpListener>>,
         cancel_token: CancellationToken,
     },
+    #[cfg(feature = "fake_comm")]
+    FakeCommListener,
 }
 
 impl ListenerType {
@@ -71,6 +75,10 @@ impl ListenerType {
                     },
                 }
             }
+            #[cfg(feature = "fake_comm")]
+            ListenerType::FakeCommListener => {
+                Ok((StreamType::FakeCommStream, SocketAddrType::FakeCommAddr))
+            }
         };
 
         let (stream, socket_addr) = listener_accept_result?;
@@ -101,6 +109,8 @@ impl ListenerType {
                     "Local Address not possible for UnixIpcListener".to_string(),
                 ))
             }
+            #[cfg(feature = "fake_comm")]
+            ListenerType::FakeCommListener => Ok(FAKE_COMM_ADDR.to_string()),
         }
     }
 
@@ -137,6 +147,8 @@ impl ListenerType {
                     ))
                 }
             }
+            #[cfg(feature = "fake_comm")]
+            ListenerType::FakeCommListener => Ok(()),
         }
     }
 
@@ -145,6 +157,8 @@ impl ListenerType {
             Self::TcpListener { cancel_token, .. } | Self::UnixIpcListener { cancel_token, .. } => {
                 cancel_token
             }
+            #[cfg(feature = "fake_comm")]
+            Self::FakeCommListener => {}
         }
     }
 }

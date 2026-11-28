@@ -3,6 +3,11 @@ name = "rusty_zmq"
 version = "1.0.0"
 edition = "2024"
 
+[features]
+# Enable `fake_comm` feature to use `rusty_zmq` for testing purposes.
+# This does not invoke a real TCP/IPC connection and mocks the transport.
+fake_comm = []
+
 [dependencies]
 async-trait = "0.1.92"
 thiserror = "2.0.21"
@@ -13,3 +18,4 @@ tracing = "0.1"
 [dev-dependencies]
 tracing-subscriber = "0.3.0"
 tempfile = "3"
+mockall = "0.15.0"
