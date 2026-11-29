@@ -9,17 +9,12 @@ use crate::{
 pub(crate) fn parse_address(
     address: &impl AsRef<str>,
 ) -> Result<Box<dyn CommunicationTrait>, ZmqError> {
-    #[cfg(feature = "fake_comm")]
-    {
-        let comm_type: Result<Box<dyn CommunicationTrait>, ZmqError> =
-            Ok(Box::new(FakeCommProcess::new(address.as_ref().to_string())));
-        return comm_type;
-    }
-
     if let Some((comm_type, addr)) = address.as_ref().split_once("://") {
         let comm_type: Result<Box<dyn CommunicationTrait>, ZmqError> = match comm_type {
             "ipc" => Ok(Box::new(Ipc::new(addr.to_string())?)),
             "tcp" => Ok(Box::new(Tcp::new(addr.to_string()))),
+            #[cfg(feature = "fake_comm")]
+            "fake" => Ok(Box::new(FakeCommProcess::new(addr.to_string()))),
             e => Err(ZmqError::SocketTypeError(e.to_string())),
         };
         comm_type

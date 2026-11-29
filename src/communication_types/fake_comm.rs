@@ -18,6 +18,7 @@ const MAX_BUF_SIZE: usize = 1024;
 const MAX_CHANNEL_SIZE: usize = 10;
 
 pub(crate) type FakeCommMap = Mutex<HashMap<String, mpsc::Sender<DuplexStream>>>;
+
 static FAKE_COMM_REGISTRY: OnceLock<FakeCommMap> = OnceLock::new();
 
 pub(crate) fn fake_registry() -> &'static FakeCommMap {
@@ -68,7 +69,7 @@ impl CommunicationTrait for FakeCommProcess {
         let sender = {
             let guard = fake_registry().lock().await;
             guard.get(&self.address).cloned().ok_or_else(|| {
-                ZmqError::ConnectError(format!("Fake listener not found: {}", self.address))
+                ZmqError::ConnectError(format!("Fake listener not found: {:#?}", self.address))
             })?
         };
 
