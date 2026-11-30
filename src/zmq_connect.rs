@@ -40,7 +40,7 @@ mod tests {
     #[cfg(feature = "fake_comm")]
     use crate::test_utils::get_fake_listener_with_address;
     use crate::{
-        diagnostics::init_logging,
+        diagnostics::logging,
         operations::zmq_operations::{Pull, Push},
         test_utils::{get_tcp_listener_with_local_address, get_temp_path},
         zmq_accept::zmq_accept,
@@ -50,7 +50,7 @@ mod tests {
 
     #[tokio::test]
     async fn connect_tcp_address() -> Result<(), ZmqError> {
-        init_logging();
+        logging::init_logging();
 
         let (listener, addr) = get_tcp_listener_with_local_address().await?;
         let client_sock = zmq_connect::<Pull>(&addr, None, ReconnectionPolicy::None).await?;
@@ -68,7 +68,7 @@ mod tests {
 
     #[tokio::test]
     async fn connect_ipc_address() -> Result<(), ZmqError> {
-        init_logging();
+        logging::init_logging();
 
         let (_temp_dir, temp_path) = get_temp_path()?;
 
@@ -91,7 +91,7 @@ mod tests {
     #[tokio::test]
     #[cfg(feature = "fake_comm")]
     async fn connect_fake_tcp_address() -> Result<(), ZmqError> {
-        init_logging();
+        logging::init_logging();
 
         let (listener, addr) = get_fake_listener_with_address().await?;
         let client_sock = zmq_connect::<Pull>(&addr, None, ReconnectionPolicy::None).await?;

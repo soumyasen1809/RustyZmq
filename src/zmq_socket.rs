@@ -128,7 +128,7 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
 #[cfg(test)]
 mod tests {
     use crate::{
-        diagnostics::init_logging,
+        diagnostics::logging,
         operations::{
             point_send_receive::{ZmqPointReceiverSocket, ZmqPointSenderSocket},
             zmq_operations::{PointReceive, PointSend},
@@ -143,7 +143,7 @@ mod tests {
 
     #[tokio::test]
     async fn point_send_receive_tcp() -> Result<(), ZmqError> {
-        init_logging();
+        logging::init_logging();
 
         let (listener, addr) = get_tcp_listener_with_local_address().await?;
         let client_sock =
@@ -169,7 +169,7 @@ mod tests {
 
     #[tokio::test]
     async fn point_send_receive_ipc() -> Result<(), ZmqError> {
-        init_logging();
+        logging::init_logging();
 
         let (_temp_dir, temp_path) = get_temp_path()?;
 
