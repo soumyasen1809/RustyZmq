@@ -4,6 +4,8 @@ use crate::zmq_error::ZmqError;
 pub enum SocketAddrType {
     UnixSockAddr(std::os::unix::net::SocketAddr),
     TcpSockAddr(std::net::SocketAddr),
+    #[cfg(feature = "fake_comm")]
+    FakeCommAddr(String),
 }
 
 impl SocketAddrType {
@@ -19,6 +21,8 @@ impl SocketAddrType {
                 ))?;
                 Ok(path.to_string())
             }
+            #[cfg(feature = "fake_comm")]
+            Self::FakeCommAddr(fake_addr) => Ok(fake_addr.to_string()),
         }
     }
 }

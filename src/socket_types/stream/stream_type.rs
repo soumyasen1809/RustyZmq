@@ -7,21 +7,29 @@ use crate::{
     zmq_error::ZmqError,
 };
 use std::sync::Arc;
+#[cfg(feature = "fake_comm")]
+use tokio::io::{DuplexStream, ReadHalf, WriteHalf};
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     sync::mpsc,
 };
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug)]
 pub enum StreamType {
     UnixStream(tokio::net::UnixStream),
     TcpStream(tokio::net::TcpStream),
+    #[cfg(feature = "fake_comm")]
+    FakeCommStream(DuplexStream),
 }
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug)]
 pub(crate) enum ReaderStreamType {
     UnixReaderStream(tokio::net::unix::OwnedReadHalf),
     TCPReaderStream(tokio::net::tcp::OwnedReadHalf),
+    #[cfg(feature = "fake_comm")]
+    FakeCommReaderStream(ReadHalf<DuplexStream>),
 }
 
 impl AsyncRead for ReaderStreamType {
@@ -33,14 +41,19 @@ impl AsyncRead for ReaderStreamType {
         match self.get_mut() {
             Self::TCPReaderStream(r) => std::pin::Pin::new(r).poll_read(cx, buf),
             Self::UnixReaderStream(r) => std::pin::Pin::new(r).poll_read(cx, buf),
+            #[cfg(feature = "fake_comm")]
+            Self::FakeCommReaderStream(r) => std::pin::Pin::new(r).poll_read(cx, buf),
         }
     }
 }
 
+#[allow(clippy::enum_variant_names)]
 #[derive(Debug)]
 pub(crate) enum WriterStreamType {
     UnixWriterStream(tokio::net::unix::OwnedWriteHalf),
     TCPWriterStream(tokio::net::tcp::OwnedWriteHalf),
+    #[cfg(feature = "fake_comm")]
+    FakeCommWriterStream(WriteHalf<DuplexStream>),
 }
 
 impl AsyncWrite for WriterStreamType {
@@ -52,6 +65,8 @@ impl AsyncWrite for WriterStreamType {
         match self.get_mut() {
             Self::TCPWriterStream(w) => std::pin::Pin::new(w).poll_write(cx, buf),
             Self::UnixWriterStream(w) => std::pin::Pin::new(w).poll_write(cx, buf),
+            #[cfg(feature = "fake_comm")]
+            Self::FakeCommWriterStream(w) => std::pin::Pin::new(w).poll_write(cx, buf),
         }
     }
 
@@ -62,6 +77,8 @@ impl AsyncWrite for WriterStreamType {
         match self.get_mut() {
             Self::TCPWriterStream(w) => std::pin::Pin::new(w).poll_flush(cx),
             Self::UnixWriterStream(w) => std::pin::Pin::new(w).poll_flush(cx),
+            #[cfg(feature = "fake_comm")]
+            Self::FakeCommWriterStream(w) => std::pin::Pin::new(w).poll_flush(cx),
         }
     }
 
@@ -72,6 +89,8 @@ impl AsyncWrite for WriterStreamType {
         match self.get_mut() {
             Self::TCPWriterStream(w) => std::pin::Pin::new(w).poll_shutdown(cx),
             Self::UnixWriterStream(w) => std::pin::Pin::new(w).poll_shutdown(cx),
+            #[cfg(feature = "fake_comm")]
+            Self::FakeCommWriterStream(w) => std::pin::Pin::new(w).poll_shutdown(cx),
         }
     }
 }
@@ -91,6 +110,14 @@ impl StreamType {
                 (
                     ReaderStreamType::UnixReaderStream(r_half),
                     WriterStreamType::UnixWriterStream(w_half),
+                )
+            }
+            #[cfg(feature = "fake_comm")]
+            Self::FakeCommStream(fake_stream) => {
+                let (r_half, w_half) = tokio::io::split(fake_stream);
+                (
+                    ReaderStreamType::FakeCommReaderStream(r_half),
+                    WriterStreamType::FakeCommWriterStream(w_half),
                 )
             }
         }

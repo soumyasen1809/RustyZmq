@@ -1,7 +1,8 @@
 use crate::{
-    communication_types::comm_trait::{CommunicationTrait, ZmqConnectParams},
+    communication_types::comm_trait::CommunicationTrait,
     socket_types::{
-        address::SocketAddrType, listener::ListenerType, stream::stream_type::StreamType,
+        address::SocketAddrType, connect_params::ZmqConnectParams, listener::ListenerType,
+        stream::stream_type::StreamType,
     },
     zmq_error::ZmqError,
 };

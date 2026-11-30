@@ -40,10 +40,21 @@ pub(crate) mod diagnostics {
 pub(crate) mod test_utils {
     use crate::{socket_types::listener::ListenerType, zmq_bind::zmq_bind, zmq_error::ZmqError};
     use std::sync::Arc;
+    #[cfg(feature = "fake_comm")]
+    use std::sync::atomic::{AtomicU32, Ordering};
     use tempfile::TempDir;
 
     const TCP_ADDR: &str = "tcp://127.0.0.1:0"; // Use port = 0 so that the OS chooses a free port
     const TEST_SOCK: &str = "_test.sock";
+    #[cfg(feature = "fake_comm")]
+    const FAKE_ADDR: &str = "fake://fake_addr";
+    #[cfg(feature = "fake_comm")]
+    static UNIQUE_ID: AtomicU32 = AtomicU32::new(0);
+    #[cfg(feature = "fake_comm")]
+    fn generate_fake_addr() -> String {
+        let unique_id = UNIQUE_ID.fetch_add(1, Ordering::Relaxed);
+        format!("{}_{}", FAKE_ADDR, unique_id)
+    }
 
     pub(crate) fn get_temp_path() -> Result<(TempDir, String), ZmqError> {
         let temp_dir = TempDir::new().map_err(|e| ZmqError::TempDirError(e.to_string()))?;
@@ -61,6 +72,16 @@ pub(crate) mod test_utils {
         let local_addr = listener.local_addr().await?; // Port 0 has been chosen - so use local_addr to get the actual port selected by the OS
 
         let client_addr = format!("tcp://{}", local_addr);
+        Ok((listener, client_addr))
+    }
+
+    #[cfg(feature = "fake_comm")]
+    pub(crate) async fn get_fake_listener_with_address()
+    -> Result<(Arc<ListenerType>, String), ZmqError> {
+        let fake_addr = generate_fake_addr();
+        let listener = zmq_bind(&fake_addr).await?;
+        let client_addr = fake_addr;
+
         Ok((listener, client_addr))
     }
 }

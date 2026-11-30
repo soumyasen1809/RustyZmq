@@ -37,13 +37,16 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "fake_comm")]
+    use crate::test_utils::get_fake_listener_with_address;
     use crate::{
         diagnostics::init_logging,
         operations::zmq_operations::{Pull, Push},
         test_utils::{get_tcp_listener_with_local_address, get_temp_path},
         zmq_accept::zmq_accept,
-        zmq_bind::zmq_bind,
+        zmq_bind::{zmq_bind, zmq_unbind},
     };
+    use std::sync::Arc;
 
     #[tokio::test]
     async fn connect_tcp_address() -> Result<(), ZmqError> {
@@ -54,8 +57,11 @@ mod tests {
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
 
-        let server_sock = zmq_accept::<Push>(listener, None, ReconnectionPolicy::None).await?;
+        let server_sock =
+            zmq_accept::<Push>(Arc::clone(&listener), None, ReconnectionPolicy::None).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
+
+        zmq_unbind(listener).await?;
 
         Ok(())
     }
@@ -73,8 +79,30 @@ mod tests {
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(temp_path.contains(&client_sock.socket_addr().address()?));
 
-        let server_sock = zmq_accept::<Push>(listener, None, ReconnectionPolicy::None).await?;
+        let server_sock =
+            zmq_accept::<Push>(Arc::clone(&listener), None, ReconnectionPolicy::None).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
+
+        zmq_unbind(listener).await?;
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[cfg(feature = "fake_comm")]
+    async fn connect_fake_tcp_address() -> Result<(), ZmqError> {
+        init_logging();
+
+        let (listener, addr) = get_fake_listener_with_address().await?;
+        let client_sock = zmq_connect::<Pull>(&addr, None, ReconnectionPolicy::None).await?;
+        tracing::debug!("Client Socket: {client_sock:#?}");
+        assert!(addr.contains(&client_sock.socket_addr().address()?));
+
+        let server_sock =
+            zmq_accept::<Push>(Arc::clone(&listener), None, ReconnectionPolicy::None).await?;
+        tracing::debug!("Server Socket: {server_sock:#?}");
+
+        zmq_unbind(listener).await?;
 
         Ok(())
     }

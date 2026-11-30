@@ -1,8 +1,13 @@
+#[cfg(feature = "fake_comm")]
+use crate::communication_types::fake_comm::fake_registry;
 use crate::{
-    communication_types::comm_trait::ZmqConnectParams,
-    socket_types::{address::SocketAddrType, stream::stream_type::StreamType},
+    socket_types::{
+        address::SocketAddrType, connect_params::ZmqConnectParams, stream::stream_type::StreamType,
+    },
     zmq_error::ZmqError,
 };
+#[cfg(feature = "fake_comm")]
+use tokio::io::DuplexStream;
 use tokio::net::unix::SocketAddr;
 use tokio_util::sync::CancellationToken;
 
@@ -15,6 +20,12 @@ pub enum ListenerType {
     TcpListener {
         listener: tokio::sync::Mutex<Option<tokio::net::TcpListener>>,
         cancel_token: CancellationToken,
+    },
+    #[cfg(feature = "fake_comm")]
+    FakeCommListener {
+        listener: tokio::sync::Mutex<Option<tokio::sync::mpsc::Receiver<DuplexStream>>>,
+        cancel_token: CancellationToken,
+        address: String,
     },
 }
 
@@ -71,6 +82,31 @@ impl ListenerType {
                     },
                 }
             }
+            #[cfg(feature = "fake_comm")]
+            ListenerType::FakeCommListener {
+                listener: fake_ln,
+                cancel_token,
+                address,
+            } => {
+                let mut guard = fake_ln.lock().await;
+                let listener = guard
+                    .as_mut()
+                    .ok_or(ZmqError::AcceptError("Listener not found".to_string()))?;
+
+                tokio::select! {
+                    _ = cancel_token.cancelled() => {
+                        tracing::warn!("Received cancellation token");
+                        Err(ZmqError::AcceptError("Connection cancelled".to_string()))
+                    },
+                    sock_result = listener.recv() => {
+                        let stream = sock_result.ok_or(ZmqError::AcceptError("Fake stream not received".to_string()))?;
+                        Ok((
+                            StreamType::FakeCommStream(stream),
+                            SocketAddrType::FakeCommAddr(address.to_string()),
+                        ))
+                    },
+                }
+            }
         };
 
         let (stream, socket_addr) = listener_accept_result?;
@@ -92,15 +128,14 @@ impl ListenerType {
                     .map_err(|e| ZmqError::SocketTypeError(e.to_string()))?;
                 Ok(addr.to_string())
             }
-            ListenerType::UnixIpcListener {
-                listener: _,
-                cancel_token: _,
-            } => {
+            ListenerType::UnixIpcListener { .. } => {
                 tracing::error!("Local Address not possible for UnixIpcListener");
                 Err(ZmqError::SocketTypeError(
                     "Local Address not possible for UnixIpcListener".to_string(),
                 ))
             }
+            #[cfg(feature = "fake_comm")]
+            ListenerType::FakeCommListener { address, .. } => Ok(address.clone()),
         }
     }
 
@@ -137,6 +172,23 @@ impl ListenerType {
                     ))
                 }
             }
+            #[cfg(feature = "fake_comm")]
+            ListenerType::FakeCommListener {
+                listener, address, ..
+            } => {
+                let mut guard = listener.lock().await;
+                let ln = guard
+                    .take()
+                    .ok_or(ZmqError::AcceptError("Listener not found".to_string()))?;
+                drop(ln);
+
+                {
+                    let mut guard = fake_registry().lock().await;
+                    guard.remove(address);
+                }
+
+                Ok(())
+            }
         }
     }
 
@@ -145,6 +197,8 @@ impl ListenerType {
             Self::TcpListener { cancel_token, .. } | Self::UnixIpcListener { cancel_token, .. } => {
                 cancel_token
             }
+            #[cfg(feature = "fake_comm")]
+            Self::FakeCommListener { cancel_token, .. } => cancel_token,
         }
     }
 }
