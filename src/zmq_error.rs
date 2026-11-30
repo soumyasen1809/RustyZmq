@@ -44,6 +44,9 @@ pub enum ZmqError {
     #[error("Unable to join tokio handle: {0:#?}")]
     JoinHandleError(String),
 
+    #[error("Error in collecting metrics: {0:#?}")]
+    MetricsError(String),
+
     #[error("TempDir error: {0:#?}")]
     TempDirError(String),
 }

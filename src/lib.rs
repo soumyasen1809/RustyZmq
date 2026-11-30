@@ -10,6 +10,14 @@ pub(crate) mod diagnostics;
 pub(crate) mod parse;
 pub(crate) mod zmq_socket;
 
+pub mod metrics_diagnostics {
+    use crate::{diagnostics::metrics::get_metrics, zmq_error::ZmqError};
+
+    pub fn write_metrics_to_prometheus() -> Result<String, ZmqError> {
+        get_metrics().write_metrics_to_prometheus()
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod test_utils {
     use crate::{socket_types::listener::ListenerType, zmq_bind::zmq_bind, zmq_error::ZmqError};

@@ -1,4 +1,5 @@
 use crate::{
+    diagnostics::metrics::get_metrics,
     operations::zmq_message_comm::MessageType,
     socket_types::{socket_heartbeat_config::SocketHeartBeatConfig, stream::read_frame::ReadFrame},
     zmq_error::ZmqError,
@@ -80,6 +81,8 @@ where
                                 heartbeat_config,
                             )
                             .await?;
+                            get_metrics().add_heartbeat_timemout(1);
+                            get_metrics().add_reconnection_attempts(1);
                         } else {
                             ping_send_instance = None;    // reset the value to the current instance
                             heartbeat_skip_counter = 0;   // reset the heartbeat skip counter
@@ -110,6 +113,8 @@ where
                     heartbeat_config,
                 )
                 .await?;
+                get_metrics().add_heartbeat_timemout(1);
+                get_metrics().add_reconnection_attempts(1);
         }}
     }
 }

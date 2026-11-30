@@ -1,4 +1,5 @@
 use crate::{
+    diagnostics::metrics::get_metrics,
     parse::parse_address,
     socket_types::{
         reconnection::ReconnectionPolicy, socket_heartbeat_config::SocketHeartBeatConfig,
@@ -23,6 +24,7 @@ where
         "[ZMQ CONNECT]: stream: {stream:#?} connected to address: {:#?}",
         address.as_ref()
     );
+    get_metrics().add_connections(1); // Update connection metrics
 
     Ok(ZmqSocket::new(
         stream,
