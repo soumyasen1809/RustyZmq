@@ -34,20 +34,14 @@ jobs:
         run: cargo clippy --all-targets --all-features -- -D warnings
 
   test:
-    name: Tests (${{ matrix.name }})
+    name: Test
     runs-on: ubuntu-latest
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Default features
-            args: ""
-          - name: All features
-            args: "--all-features"
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run tests
-        run: cargo test --all-targets ${{ matrix.args }} --verbose -- --nocapture
+      - name: Test (default features)
+        run: cargo test --all-targets -- --nocapture
+
+      - name: Test (all features)
+        run: cargo test --all-targets --all-features -- --nocapture

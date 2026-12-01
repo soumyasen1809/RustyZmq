@@ -35,6 +35,9 @@ async fn connect_comm_address<T: TestCommTypes>() -> Result<(), ZmqError> {
 
     let metrics_output = metrics_diagnostics::write_metrics_to_prometheus()?;
     tracing::info!(%metrics_output);
+    assert!(metrics_output.contains("# TYPE num_connections gauge"));
+    assert!(metrics_output.contains("# TYPE num_heartbeat_failures counter"));
+    assert!(metrics_output.contains("# TYPE num_reconnection_attempts counter"));
 
     zmq_unbind(listener_type).await?;
 
