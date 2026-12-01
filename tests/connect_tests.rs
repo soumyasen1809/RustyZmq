@@ -34,7 +34,7 @@ async fn connect_comm_address<T: TestCommTypes>() -> Result<(), ZmqError> {
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
     let metrics_output = metrics_diagnostics::write_metrics_to_prometheus()?;
-    tracing::debug!(%metrics_output);
+    tracing::info!(%metrics_output);
 
     zmq_unbind(listener_type).await?;
 

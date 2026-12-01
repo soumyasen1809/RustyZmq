@@ -41,7 +41,7 @@ impl Metrics {
         let mut output_str = String::new();
 
         let num_connections = &self.inner.num_connections;
-        self.write_counter_type(
+        self.write_gauge_type(
             &mut output_str,
             num_connections,
             "num_connections",
@@ -89,6 +89,24 @@ impl Metrics {
         writeln!(output, "# HELP {counter_name} {counter_help}")
             .map_err(|e| ZmqError::MetricsError(e.to_string()))?;
         writeln!(output, "{counter_name} {value}")
+            .map_err(|e| ZmqError::MetricsError(e.to_string()))?;
+
+        Ok(())
+    }
+
+    fn write_gauge_type(
+        &self,
+        output: &mut String,
+        gauge_val: &AtomicU32,
+        gauge_name: &str,
+        gauge_help: &str,
+    ) -> Result<(), ZmqError> {
+        let value = gauge_val.load(Ordering::Relaxed);
+        writeln!(output, "# TYPE {gauge_name} gauge")
+            .map_err(|e| ZmqError::MetricsError(e.to_string()))?;
+        writeln!(output, "# HELP {gauge_name} {gauge_help}")
+            .map_err(|e| ZmqError::MetricsError(e.to_string()))?;
+        writeln!(output, "{gauge_name} {value}")
             .map_err(|e| ZmqError::MetricsError(e.to_string()))?;
 
         Ok(())
