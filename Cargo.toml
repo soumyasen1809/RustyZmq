@@ -7,6 +7,7 @@ edition = "2024"
 # Enable `fake_comm` feature to use `rusty_zmq` for testing purposes.
 # This does not invoke a real TCP/IPC connection and mocks the transport.
 fake_comm = []
+tls = []
 
 [dependencies]
 async-trait = "0.1.92"
