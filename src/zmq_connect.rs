@@ -170,12 +170,25 @@ mod tests {
         logging::init_logging();
 
         let (listener, addr) = get_fake_listener_with_address().await?;
-        let client_sock = zmq_connect::<Pull>(&addr, None, ReconnectionPolicy::None).await?;
+        let client_sock = zmq_connect::<Pull>(
+            &addr,
+            None,
+            ReconnectionPolicy::None,
+            #[cfg(feature = "tls")]
+            FAKE_TLS_DOMAIN,
+        )
+        .await?;
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
 
-        let server_sock =
-            zmq_accept::<Push>(Arc::clone(&listener), None, ReconnectionPolicy::None).await?;
+        let server_sock = zmq_accept::<Push>(
+            Arc::clone(&listener),
+            None,
+            ReconnectionPolicy::None,
+            #[cfg(feature = "tls")]
+            get_fake_identity()?,
+        )
+        .await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
 
         zmq_unbind(listener).await?;
