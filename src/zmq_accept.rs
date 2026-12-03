@@ -1,4 +1,5 @@
 use crate::{
+    diagnostics::metrics::get_metrics,
     socket_types::{
         listener::ListenerType, reconnection::ReconnectionPolicy,
         socket_heartbeat_config::SocketHeartBeatConfig,
@@ -20,6 +21,7 @@ where
     let (stream, socket_addr) = zmq_connect_params.params();
 
     tracing::debug!("[ZMQ CONNECT]: stream: {stream:#?} connected to address: {socket_addr:#?}",);
+    get_metrics().add_connections(1); // Update connection metrics
 
     Ok(ZmqSocket::new(
         stream,

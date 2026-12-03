@@ -5,6 +5,7 @@ use crate::common::{
     sock_types::{TestCommTypes, TestIpc, TestTcp},
 };
 use rusty_zmq::{
+    metrics_diagnostics,
     operations::zmq_operations::{Pull, Push},
     socket_types::reconnection::ReconnectionPolicy,
     zmq_accept::zmq_accept,
@@ -31,6 +32,12 @@ async fn connect_comm_address<T: TestCommTypes>() -> Result<(), ZmqError> {
     let zmq_sock_server =
         zmq_accept::<Push>(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
+
+    let metrics_output = metrics_diagnostics::write_metrics_to_prometheus()?;
+    tracing::info!(%metrics_output);
+    assert!(metrics_output.contains("# TYPE num_connections gauge"));
+    assert!(metrics_output.contains("# TYPE num_heartbeat_failures counter"));
+    assert!(metrics_output.contains("# TYPE num_reconnection_attempts counter"));
 
     zmq_unbind(listener_type).await?;
 

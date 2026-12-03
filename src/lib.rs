@@ -6,33 +6,15 @@ pub mod zmq_connect;
 pub mod zmq_error;
 
 pub(crate) mod communication_types;
+pub(crate) mod diagnostics;
 pub(crate) mod parse;
 pub(crate) mod zmq_socket;
 
-#[cfg(test)]
-pub(crate) mod diagnostics {
-    use std::{error::Error, sync::Once};
-    use tracing::level_filters::LevelFilter;
+pub mod metrics_diagnostics {
+    use crate::{diagnostics::metrics::get_metrics, zmq_error::ZmqError};
 
-    static INIT: Once = Once::new();
-
-    pub(crate) fn init_logging() {
-        INIT.call_once(|| {
-            if let Err(e) = logging() {
-                eprintln!("{e:#?}");
-            }
-        });
-    }
-
-    fn logging() -> Result<(), Box<dyn Error + Send + Sync>> {
-        tracing_subscriber::FmtSubscriber::builder()
-            .with_max_level(LevelFilter::INFO)
-            .with_level(true)
-            .with_test_writer()
-            .with_file(true)
-            .with_thread_ids(true)
-            .with_line_number(true)
-            .try_init()
+    pub fn write_metrics_to_prometheus() -> Result<String, ZmqError> {
+        get_metrics().write_metrics_to_prometheus()
     }
 }
 

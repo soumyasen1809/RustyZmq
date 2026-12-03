@@ -26,14 +26,15 @@ pub(crate) fn parse_address(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::diagnostics::init_logging;
+    use crate::diagnostics::logging;
 
     const TCP_ADDR: &str = "tcp://127.0.0.1:8080";
     const IPC_ADDR: &str = "ipc:///tmp/unix_parse_test.sock";
 
     #[test]
     fn parse_tcp_address() -> Result<(), ZmqError> {
-        init_logging();
+        logging::init_logging();
+
         let parsed_addr = parse_address(&TCP_ADDR)?;
         tracing::debug!("parsed address {parsed_addr:#?}");
 
@@ -43,7 +44,8 @@ mod tests {
 
     #[test]
     fn parse_ipc_address() -> Result<(), ZmqError> {
-        init_logging();
+        logging::init_logging();
+
         let parsed_addr = parse_address(&IPC_ADDR)?;
         tracing::debug!("parsed address {parsed_addr:#?}");
 
