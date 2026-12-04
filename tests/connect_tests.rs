@@ -27,25 +27,28 @@ async fn connect_comm_address<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Pull>(
+    let zmq_sock_client_fut = zmq_connect::<Pull>(
         &addr,
         None,
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
-    )
-    .await?;
-    tracing::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
-    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
+    );
 
-    let zmq_sock_server = zmq_accept::<Push>(
+    let zmq_sock_server_fut = zmq_accept::<Push>(
         Arc::clone(&listener_type),
         None,
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         get_fake_identity()?,
-    )
-    .await?;
+    );
+
+    let (zmq_sock_client, zmq_sock_server) =
+        tokio::try_join!(zmq_sock_client_fut, zmq_sock_server_fut)?;
+
+    tracing::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
+    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
+
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
     let metrics_output = metrics_diagnostics::write_metrics_to_prometheus()?;

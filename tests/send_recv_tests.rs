@@ -35,26 +35,29 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<PointReceive>(
+    let zmq_sock_client_fut = zmq_connect::<PointReceive>(
         &addr,
         None,
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
-    )
-    .await?;
-    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
-    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
-    let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
+    );
 
-    let zmq_sock_server = zmq_accept::<PointSend>(
+    let zmq_sock_server_fut = zmq_accept::<PointSend>(
         Arc::clone(&listener_type),
         None,
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         get_fake_identity()?,
-    )
-    .await?;
+    );
+
+    let (zmq_sock_client, zmq_sock_server) =
+        tokio::try_join!(zmq_sock_client_fut, zmq_sock_server_fut)?;
+
+    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
+    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
+    let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
+
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
@@ -95,14 +98,25 @@ async fn send_receive_timeout_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let mut zmq_sock_client = zmq_connect::<PointReceive>(
+    let zmq_sock_client_fut = zmq_connect::<PointReceive>(
         &addr,
         None,
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
-    )
-    .await?;
+    );
+
+    let zmq_sock_server_fut = zmq_accept::<PointSend>(
+        Arc::clone(&listener_type),
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        get_fake_identity()?,
+    );
+
+    let (mut zmq_sock_client, _server_sock) =
+        tokio::try_join!(zmq_sock_client_fut, zmq_sock_server_fut)?;
+
     zmq_sock_client.set_receive_timeout(TIMEOUT_DURATION);
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
@@ -147,30 +161,33 @@ async fn send_receive_heartbeat_exponential_retry<T: TestCommTypes>() -> Result<
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<PointReceive>(
+    let zmq_sock_client_fut = zmq_connect::<PointReceive>(
         &addr,
         None,
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
-    )
-    .await?;
-    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
-    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
-    let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
+    );
 
     let mut server_heartbeat_config = SocketHeartBeatConfig::new();
     server_heartbeat_config.set_heartbeat_timeout(Duration::from_millis(100));
     server_heartbeat_config.set_reconnection_backoff(Duration::from_millis(5));
     server_heartbeat_config.set_heartbeat_skip_cutoff(2);
-    let zmq_sock_server = zmq_accept::<PointSend>(
+    let zmq_sock_server_fut = zmq_accept::<PointSend>(
         Arc::clone(&listener_type),
         Some(server_heartbeat_config),
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         get_fake_identity()?,
-    )
-    .await?;
+    );
+
+    let (zmq_sock_client, zmq_sock_server) =
+        tokio::try_join!(zmq_sock_client_fut, zmq_sock_server_fut)?;
+
+    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
+    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
+    let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
+
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
@@ -224,30 +241,33 @@ async fn send_receive_reconnection<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<PointReceive>(
+    let zmq_sock_client_fut = zmq_connect::<PointReceive>(
         &addr,
         None,
         ReconnectionPolicy::Once,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
-    )
-    .await?;
-    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
-    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
-    let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
+    );
 
     let mut server_heartbeat_config = SocketHeartBeatConfig::new();
     server_heartbeat_config.set_heartbeat_timeout(Duration::from_millis(100));
     server_heartbeat_config.set_reconnection_backoff(Duration::from_millis(5));
     server_heartbeat_config.set_heartbeat_skip_cutoff(2);
-    let zmq_sock_server = zmq_accept::<PointSend>(
+    let zmq_sock_server_fut = zmq_accept::<PointSend>(
         Arc::clone(&listener_type),
         Some(server_heartbeat_config),
         ReconnectionPolicy::Once,
         #[cfg(feature = "tls")]
         get_fake_identity()?,
-    )
-    .await?;
+    );
+
+    let (zmq_sock_client, zmq_sock_server) =
+        tokio::try_join!(zmq_sock_client_fut, zmq_sock_server_fut)?;
+
+    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
+    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
+    let mut point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
+
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
@@ -310,26 +330,29 @@ async fn send_receive_drop_client<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<PointReceive>(
+    let zmq_sock_client_fut = zmq_connect::<PointReceive>(
         &addr,
         None,
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
-    )
-    .await?;
-    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
-    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
-    let point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
+    );
 
-    let zmq_sock_server = zmq_accept::<PointSend>(
+    let zmq_sock_server_fut = zmq_accept::<PointSend>(
         Arc::clone(&listener_type),
         None,
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         get_fake_identity()?,
-    )
-    .await?;
+    );
+
+    let (zmq_sock_client, zmq_sock_server) =
+        tokio::try_join!(zmq_sock_client_fut, zmq_sock_server_fut)?;
+
+    tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
+    assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
+    let point_client_sock = ZmqPointReceiverSocket::new(zmq_sock_client);
+
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqPointSenderSocket::new(zmq_sock_server);
 
