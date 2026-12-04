@@ -7,7 +7,9 @@ edition = "2024"
 # Enable `fake_comm` feature to use `rusty_zmq` for testing purposes.
 # This does not invoke a real TCP/IPC connection and mocks the transport.
 fake_comm = []
-tls = []
+# Enable `tls` feature to use `rusty_zmq` with TLS security.
+# A real .p12 certificate is needed
+tls = ["dep:tokio-native-tls"]
 
 [dependencies]
 async-trait = "0.1.92"
@@ -15,7 +17,7 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["full"] }
 tokio-util = "0.7.20"
 tracing = "0.1"
-tokio-native-tls = "0.3.1"
+tokio-native-tls = {version = "0.3.1", optional = true}
 
 [dev-dependencies]
 tracing-subscriber = "0.3.0"
