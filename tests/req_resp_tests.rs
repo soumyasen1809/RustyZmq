@@ -1,5 +1,7 @@
 mod common;
 
+#[cfg(feature = "tls")]
+use crate::common::test_tls::{FAKE_TLS_DOMAIN, get_fake_identity};
 use crate::common::{
     diagnostics::init_logging,
     sock_types::{TestCommTypes, TestIpc, TestTcp},
@@ -27,13 +29,26 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Resp>(&addr, None, ReconnectionPolicy::None).await?;
+    let zmq_sock_client = zmq_connect::<Resp>(
+        &addr,
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        FAKE_TLS_DOMAIN,
+    )
+    .await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
     let mut point_client_sock = ZmqResponseSocket::new(zmq_sock_client);
 
-    let zmq_sock_server =
-        zmq_accept::<Req>(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
+    let zmq_sock_server = zmq_accept::<Req>(
+        Arc::clone(&listener_type),
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        get_fake_identity()?,
+    )
+    .await?;
     tracing::debug!("[ZMQ SOCKET]: {zmq_sock_server:#?}");
     let mut point_server_sock = ZmqRequestSocket::new(zmq_sock_server);
 

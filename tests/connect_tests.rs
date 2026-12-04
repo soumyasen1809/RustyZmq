@@ -1,5 +1,7 @@
 mod common;
 
+#[cfg(feature = "tls")]
+use crate::common::test_tls::{FAKE_TLS_DOMAIN, get_fake_identity};
 use crate::common::{
     diagnostics::init_logging,
     sock_types::{TestCommTypes, TestIpc, TestTcp},
@@ -25,12 +27,25 @@ async fn connect_comm_address<T: TestCommTypes>() -> Result<(), ZmqError> {
     let listener_type = zmq_bind(&addr).await?;
 
     // Client
-    let zmq_sock_client = zmq_connect::<Pull>(&addr, None, ReconnectionPolicy::None).await?;
+    let zmq_sock_client = zmq_connect::<Pull>(
+        &addr,
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        FAKE_TLS_DOMAIN,
+    )
+    .await?;
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_client:#?}");
     assert!(addr.contains(&zmq_sock_client.socket_addr().address()?));
 
-    let zmq_sock_server =
-        zmq_accept::<Push>(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
+    let zmq_sock_server = zmq_accept::<Push>(
+        Arc::clone(&listener_type),
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        get_fake_identity()?,
+    )
+    .await?;
     tracing::debug!("[ZMQ SOCKET] : {zmq_sock_server:#?}");
 
     let metrics_output = metrics_diagnostics::write_metrics_to_prometheus()?;

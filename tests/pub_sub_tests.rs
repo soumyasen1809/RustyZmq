@@ -1,5 +1,7 @@
 mod common;
 
+#[cfg(feature = "tls")]
+use crate::common::test_tls::{FAKE_TLS_DOMAIN, get_fake_identity};
 use crate::common::{
     diagnostics::init_logging,
     sock_types::{TestCommTypes, TestIpc, TestTcp},
@@ -29,29 +31,69 @@ async fn pub_sub_comm_socket<T: TestCommTypes>() -> Result<(), ZmqError> {
     let mut push_sock = ZmqPublisherSocket::new();
 
     // Client - 1
-    let zmq_sock_client1 = zmq_connect::<Sub>(&addr, None, ReconnectionPolicy::None).await?;
+    let zmq_sock_client1 = zmq_connect::<Sub>(
+        &addr,
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        FAKE_TLS_DOMAIN,
+    )
+    .await?;
     let mut pull_sock1 = ZmqSubscriberSocket::new(zmq_sock_client1);
     pull_sock1.subscribe_topic("TOPIC1").await?;
 
-    let zmq_sock_server =
-        zmq_accept::<Pub>(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
+    let zmq_sock_server = zmq_accept::<Pub>(
+        Arc::clone(&listener_type),
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        get_fake_identity()?,
+    )
+    .await?;
     push_sock.add_subscriber(zmq_sock_server).await?;
 
     // Client - 2
-    let zmq_sock_client2 = zmq_connect::<Sub>(&addr, None, ReconnectionPolicy::None).await?;
+    let zmq_sock_client2 = zmq_connect::<Sub>(
+        &addr,
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        FAKE_TLS_DOMAIN,
+    )
+    .await?;
     let mut pull_sock2 = ZmqSubscriberSocket::new(zmq_sock_client2);
     pull_sock2.subscribe_topic("TOPIC2").await?;
 
-    let zmq_sock_server =
-        zmq_accept(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
+    let zmq_sock_server = zmq_accept(
+        Arc::clone(&listener_type),
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        get_fake_identity()?,
+    )
+    .await?;
     push_sock.add_subscriber(zmq_sock_server).await?;
 
     // Client - 3
-    let zmq_sock_client3 = zmq_connect::<Sub>(&addr, None, ReconnectionPolicy::None).await?;
+    let zmq_sock_client3 = zmq_connect::<Sub>(
+        &addr,
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        FAKE_TLS_DOMAIN,
+    )
+    .await?;
     let mut pull_sock3 = ZmqSubscriberSocket::new(zmq_sock_client3);
     pull_sock3.subscribe_topic("TOPIC3").await?; // TODO: Comment this line so that pull_sock3 does not subscribe to anything
 
-    let zmq_sock_server = zmq_accept(listener_type, None, ReconnectionPolicy::None).await?;
+    let zmq_sock_server = zmq_accept(
+        listener_type,
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        get_fake_identity()?,
+    )
+    .await?;
     let subscriber_id = push_sock.add_subscriber(zmq_sock_server).await?;
 
     // Server publish message
@@ -140,12 +182,25 @@ async fn pub_sub_comm_concurrent<T: TestCommTypes>() -> Result<(), ZmqError> {
     let mut all_subscribers = Vec::with_capacity(NUM_TEST_CLIENTS);
     for _ in 0..NUM_TEST_CLIENTS {
         // Client - client_id
-        let zmq_sock_client = zmq_connect::<Sub>(&addr, None, ReconnectionPolicy::None).await?;
+        let zmq_sock_client = zmq_connect::<Sub>(
+            &addr,
+            None,
+            ReconnectionPolicy::None,
+            #[cfg(feature = "tls")]
+            FAKE_TLS_DOMAIN,
+        )
+        .await?;
         let mut pull_sock = ZmqSubscriberSocket::new(zmq_sock_client);
         pull_sock.subscribe_topic("TOPIC").await?;
 
-        let zmq_sock_server =
-            zmq_accept::<Pub>(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
+        let zmq_sock_server = zmq_accept::<Pub>(
+            Arc::clone(&listener_type),
+            None,
+            ReconnectionPolicy::None,
+            #[cfg(feature = "tls")]
+            get_fake_identity()?,
+        )
+        .await?;
         let subscriber_id = {
             let mut guard = push_sock.lock().await;
             guard.add_subscriber(zmq_sock_server).await?

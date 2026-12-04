@@ -27,9 +27,9 @@ where
 
     #[cfg(feature = "tls")]
     let stream = {
-        let tls_acceptor = get_tls_acceptor(identity).await?;
         match stream {
             StreamType::TcpStream(tcp) => {
+                let tls_acceptor = get_tls_acceptor(identity).await?;
                 let acceptor = tls_acceptor
                     .accept(tcp)
                     .await
@@ -37,6 +37,7 @@ where
                 StreamType::TlsTcpStream(acceptor)
             }
             StreamType::UnixStream(unix) => {
+                let tls_acceptor = get_tls_acceptor(identity).await?;
                 let acceptor = tls_acceptor
                     .accept(unix)
                     .await

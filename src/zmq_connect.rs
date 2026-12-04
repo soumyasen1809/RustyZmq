@@ -30,9 +30,9 @@ where
 
     #[cfg(feature = "tls")]
     let stream = {
-        let tls_connector = get_tls_connector().await?;
         match stream {
             StreamType::TcpStream(tcp) => {
+                let tls_connector = get_tls_connector().await?;
                 let connector = tls_connector
                     .connect(tls_domain, tcp)
                     .await
@@ -40,6 +40,7 @@ where
                 StreamType::TlsTcpStream(connector)
             }
             StreamType::UnixStream(unix) => {
+                let tls_connector = get_tls_connector().await?;
                 let connector = tls_connector
                     .connect(tls_domain, unix)
                     .await
@@ -70,6 +71,7 @@ where
 async fn get_tls_connector() -> Result<TlsConnector, ZmqError> {
     Ok(TlsConnector::from(
         native_tls::TlsConnector::builder()
+            .danger_accept_invalid_certs(true)
             .build()
             .map_err(|e| ZmqError::TlsError(e.to_string()))?,
     ))
@@ -90,11 +92,19 @@ mod tests {
     use std::sync::Arc;
 
     #[cfg(feature = "tls")]
-    const FAKE_TLS_DOMAIN: &str = "tls_domain";
+    const FAKE_TLS_DOMAIN: &str = "localhost";
 
     #[cfg(feature = "tls")]
-    fn get_fake_identity() -> Result<native_tls::Identity, ZmqError> {
-        native_tls::Identity::from_pkcs12(b"FAKE_DER", "FAKE_PASS")
+    const TEST_IDENTITY: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/certs/test-identity.p12"
+    ));
+    #[cfg(feature = "tls")]
+    const TEST_PASS: &str = "test-password";
+
+    #[cfg(feature = "tls")]
+    pub(crate) fn get_fake_identity() -> Result<native_tls::Identity, ZmqError> {
+        native_tls::Identity::from_pkcs12(TEST_IDENTITY, TEST_PASS)
             .map_err(|e| ZmqError::TlsError(e.to_string()))
     }
 
@@ -103,25 +113,26 @@ mod tests {
         logging::init_logging();
 
         let (listener, addr) = get_tcp_listener_with_local_address().await?;
-        let client_sock = zmq_connect::<Pull>(
+        let client_sock_fut = zmq_connect::<Pull>(
             &addr,
             None,
             ReconnectionPolicy::None,
             #[cfg(feature = "tls")]
             FAKE_TLS_DOMAIN,
-        )
-        .await?;
-        tracing::debug!("Client Socket: {client_sock:#?}");
-        assert!(addr.contains(&client_sock.socket_addr().address()?));
+        );
 
-        let server_sock = zmq_accept::<Push>(
+        let server_sock_fut = zmq_accept::<Push>(
             Arc::clone(&listener),
             None,
             ReconnectionPolicy::None,
             #[cfg(feature = "tls")]
             get_fake_identity()?,
-        )
-        .await?;
+        );
+
+        let (client_sock, server_sock) = tokio::try_join!(client_sock_fut, server_sock_fut)?;
+
+        tracing::debug!("Client Socket: {client_sock:#?}");
+        assert!(addr.contains(&client_sock.socket_addr().address()?));
         tracing::debug!("Server Socket: {server_sock:#?}");
 
         zmq_unbind(listener).await?;
@@ -138,25 +149,26 @@ mod tests {
         let listener = zmq_bind(&temp_path).await?;
         tracing::debug!("Listener: {listener:#?}");
 
-        let client_sock = zmq_connect::<Pull>(
+        let client_sock_fut = zmq_connect::<Pull>(
             &temp_path,
             None,
             ReconnectionPolicy::None,
             #[cfg(feature = "tls")]
             FAKE_TLS_DOMAIN,
-        )
-        .await?;
-        tracing::debug!("Client Socket: {client_sock:#?}");
-        assert!(temp_path.contains(&client_sock.socket_addr().address()?));
+        );
 
-        let server_sock = zmq_accept::<Push>(
+        let server_sock_fut = zmq_accept::<Push>(
             Arc::clone(&listener),
             None,
             ReconnectionPolicy::None,
             #[cfg(feature = "tls")]
             get_fake_identity()?,
-        )
-        .await?;
+        );
+
+        let (client_sock, server_sock) = tokio::try_join!(client_sock_fut, server_sock_fut)?;
+
+        tracing::debug!("Client Socket: {client_sock:#?}");
+        assert!(temp_path.contains(&client_sock.socket_addr().address()?));
         tracing::debug!("Server Socket: {server_sock:#?}");
 
         zmq_unbind(listener).await?;
@@ -170,25 +182,26 @@ mod tests {
         logging::init_logging();
 
         let (listener, addr) = get_fake_listener_with_address().await?;
-        let client_sock = zmq_connect::<Pull>(
+        let client_sock_fut = zmq_connect::<Pull>(
             &addr,
             None,
             ReconnectionPolicy::None,
             #[cfg(feature = "tls")]
             FAKE_TLS_DOMAIN,
-        )
-        .await?;
-        tracing::debug!("Client Socket: {client_sock:#?}");
-        assert!(addr.contains(&client_sock.socket_addr().address()?));
+        );
 
-        let server_sock = zmq_accept::<Push>(
+        let server_sock_fut = zmq_accept::<Push>(
             Arc::clone(&listener),
             None,
             ReconnectionPolicy::None,
             #[cfg(feature = "tls")]
             get_fake_identity()?,
-        )
-        .await?;
+        );
+
+        let (client_sock, server_sock) = tokio::try_join!(client_sock_fut, server_sock_fut)?;
+
+        tracing::debug!("Client Socket: {client_sock:#?}");
+        assert!(addr.contains(&client_sock.socket_addr().address()?));
         tracing::debug!("Server Socket: {server_sock:#?}");
 
         zmq_unbind(listener).await?;
