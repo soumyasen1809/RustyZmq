@@ -181,6 +181,7 @@ mod tests {
         )
         .map_err(|e| ZmqError::TlsError(e.to_string()))
     }
+
     #[tokio::test]
     async fn point_send_receive_tcp() -> Result<(), ZmqError> {
         logging::init_logging();
