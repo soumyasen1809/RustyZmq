@@ -44,6 +44,9 @@ pub enum ZmqError {
     #[error("Unable to join tokio handle: {0:#?}")]
     JoinHandleError(String),
 
+    #[error("Unable to secure with TLS: {0:#?}")]
+    TlsError(String),
+
     #[error("Error in collecting metrics: {0:#?}")]
     MetricsError(String),
 

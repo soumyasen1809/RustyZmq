@@ -7,6 +7,9 @@ edition = "2024"
 # Enable `fake_comm` feature to use `rusty_zmq` for testing purposes.
 # This does not invoke a real TCP/IPC connection and mocks the transport.
 fake_comm = []
+# Enable `tls` feature to use `rusty_zmq` with TLS security.
+# A real .p12 certificate is needed
+tls = ["dep:tokio-native-tls"]
 
 [dependencies]
 async-trait = "0.1.92"
@@ -14,8 +17,15 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["full"] }
 tokio-util = "0.7.20"
 tracing = "0.1"
+tokio-native-tls = {version = "0.3.1", optional = true}
 
 [dev-dependencies]
 tracing-subscriber = "0.3.0"
 tempfile = "3"
 mockall = "0.15.0"
+# Need to disable `default-features` since macOS native-tls backend imports the key through Apple's Security Framework,
+# whose PEM import path does not support ECDSA PKCS#8 in the same way it supports RSA PKCS#8.
+# That produces `Unknown format in import`.
+# The `aws_lc_rs` feature enables RSA key generation in `rcgen`.
+rcgen = { version = "0.14", default-features = false, features = ["pem", "aws_lc_rs"] }
+time = "0.3.55"

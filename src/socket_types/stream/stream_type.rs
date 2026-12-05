@@ -19,6 +19,12 @@ use tokio::{
 pub enum StreamType {
     UnixStream(tokio::net::UnixStream),
     TcpStream(tokio::net::TcpStream),
+
+    #[cfg(feature = "tls")]
+    TlsTcpStream(tokio_native_tls::TlsStream<tokio::net::TcpStream>),
+    #[cfg(feature = "tls")]
+    TlsUnixStream(tokio_native_tls::TlsStream<tokio::net::UnixStream>),
+
     #[cfg(feature = "fake_comm")]
     FakeCommStream(DuplexStream),
 }
@@ -28,6 +34,12 @@ pub enum StreamType {
 pub(crate) enum ReaderStreamType {
     UnixReaderStream(tokio::net::unix::OwnedReadHalf),
     TCPReaderStream(tokio::net::tcp::OwnedReadHalf),
+
+    #[cfg(feature = "tls")]
+    TlsTcpReaderStream(tokio::io::ReadHalf<tokio_native_tls::TlsStream<tokio::net::TcpStream>>),
+    #[cfg(feature = "tls")]
+    TlsUnixReaderStream(tokio::io::ReadHalf<tokio_native_tls::TlsStream<tokio::net::UnixStream>>),
+
     #[cfg(feature = "fake_comm")]
     FakeCommReaderStream(ReadHalf<DuplexStream>),
 }
@@ -41,6 +53,12 @@ impl AsyncRead for ReaderStreamType {
         match self.get_mut() {
             Self::TCPReaderStream(r) => std::pin::Pin::new(r).poll_read(cx, buf),
             Self::UnixReaderStream(r) => std::pin::Pin::new(r).poll_read(cx, buf),
+
+            #[cfg(feature = "tls")]
+            Self::TlsTcpReaderStream(r) => std::pin::Pin::new(r).poll_read(cx, buf),
+            #[cfg(feature = "tls")]
+            Self::TlsUnixReaderStream(r) => std::pin::Pin::new(r).poll_read(cx, buf),
+
             #[cfg(feature = "fake_comm")]
             Self::FakeCommReaderStream(r) => std::pin::Pin::new(r).poll_read(cx, buf),
         }
@@ -52,6 +70,12 @@ impl AsyncRead for ReaderStreamType {
 pub(crate) enum WriterStreamType {
     UnixWriterStream(tokio::net::unix::OwnedWriteHalf),
     TCPWriterStream(tokio::net::tcp::OwnedWriteHalf),
+
+    #[cfg(feature = "tls")]
+    TlsTcpWriterStream(tokio::io::WriteHalf<tokio_native_tls::TlsStream<tokio::net::TcpStream>>),
+    #[cfg(feature = "tls")]
+    TlsUnixWriterStream(tokio::io::WriteHalf<tokio_native_tls::TlsStream<tokio::net::UnixStream>>),
+
     #[cfg(feature = "fake_comm")]
     FakeCommWriterStream(WriteHalf<DuplexStream>),
 }
@@ -65,6 +89,12 @@ impl AsyncWrite for WriterStreamType {
         match self.get_mut() {
             Self::TCPWriterStream(w) => std::pin::Pin::new(w).poll_write(cx, buf),
             Self::UnixWriterStream(w) => std::pin::Pin::new(w).poll_write(cx, buf),
+
+            #[cfg(feature = "tls")]
+            Self::TlsTcpWriterStream(w) => std::pin::Pin::new(w).poll_write(cx, buf),
+            #[cfg(feature = "tls")]
+            Self::TlsUnixWriterStream(w) => std::pin::Pin::new(w).poll_write(cx, buf),
+
             #[cfg(feature = "fake_comm")]
             Self::FakeCommWriterStream(w) => std::pin::Pin::new(w).poll_write(cx, buf),
         }
@@ -77,6 +107,12 @@ impl AsyncWrite for WriterStreamType {
         match self.get_mut() {
             Self::TCPWriterStream(w) => std::pin::Pin::new(w).poll_flush(cx),
             Self::UnixWriterStream(w) => std::pin::Pin::new(w).poll_flush(cx),
+
+            #[cfg(feature = "tls")]
+            Self::TlsTcpWriterStream(w) => std::pin::Pin::new(w).poll_flush(cx),
+            #[cfg(feature = "tls")]
+            Self::TlsUnixWriterStream(w) => std::pin::Pin::new(w).poll_flush(cx),
+
             #[cfg(feature = "fake_comm")]
             Self::FakeCommWriterStream(w) => std::pin::Pin::new(w).poll_flush(cx),
         }
@@ -89,6 +125,12 @@ impl AsyncWrite for WriterStreamType {
         match self.get_mut() {
             Self::TCPWriterStream(w) => std::pin::Pin::new(w).poll_shutdown(cx),
             Self::UnixWriterStream(w) => std::pin::Pin::new(w).poll_shutdown(cx),
+
+            #[cfg(feature = "tls")]
+            Self::TlsTcpWriterStream(w) => std::pin::Pin::new(w).poll_shutdown(cx),
+            #[cfg(feature = "tls")]
+            Self::TlsUnixWriterStream(w) => std::pin::Pin::new(w).poll_shutdown(cx),
+
             #[cfg(feature = "fake_comm")]
             Self::FakeCommWriterStream(w) => std::pin::Pin::new(w).poll_shutdown(cx),
         }
@@ -112,6 +154,24 @@ impl StreamType {
                     WriterStreamType::UnixWriterStream(w_half),
                 )
             }
+
+            #[cfg(feature = "tls")]
+            Self::TlsTcpStream(tcp) => {
+                let (r_half, w_half) = tokio::io::split(tcp);
+                (
+                    ReaderStreamType::TlsTcpReaderStream(r_half),
+                    WriterStreamType::TlsTcpWriterStream(w_half),
+                )
+            }
+            #[cfg(feature = "tls")]
+            Self::TlsUnixStream(unix) => {
+                let (r_half, w_half) = tokio::io::split(unix);
+                (
+                    ReaderStreamType::TlsUnixReaderStream(r_half),
+                    WriterStreamType::TlsUnixWriterStream(w_half),
+                )
+            }
+
             #[cfg(feature = "fake_comm")]
             Self::FakeCommStream(fake_stream) => {
                 let (r_half, w_half) = tokio::io::split(fake_stream);

@@ -1,5 +1,8 @@
 pub(crate) mod sock_types;
 
+#[cfg(feature = "tls")]
+pub(crate) mod test_tls;
+
 mod generator;
 
 pub(crate) mod diagnostics {

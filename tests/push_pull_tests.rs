@@ -1,5 +1,7 @@
 mod common;
 
+#[cfg(feature = "tls")]
+use crate::common::test_tls::{FAKE_TLS_DOMAIN, INVALID_CERT_DANGER_ACCEPT, get_fake_identity};
 use crate::common::{
     diagnostics::init_logging,
     sock_types::{TestCommTypes, TestIpc, TestTcp},
@@ -28,8 +30,15 @@ async fn push_pull_comm_socket<T: TestCommTypes>() -> Result<(), ZmqError> {
     let mut push_sock = ZmqPushSocket::new();
 
     // Client - 1
-    let zmq_sock_client1 = zmq_connect::<Pull>(&addr, None, ReconnectionPolicy::None).await?;
-    let mut pull_sock1 = ZmqPullSocket::new(zmq_sock_client1);
+    let zmq_sock_client1_fut = zmq_connect::<Pull>(
+        &addr,
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        FAKE_TLS_DOMAIN,
+        #[cfg(feature = "tls")]
+        INVALID_CERT_DANGER_ACCEPT,
+    );
 
     // Network connection establishment is point-to-point.
     // Every time a client calls `zmq_connect::<Pull>`,
@@ -38,24 +47,71 @@ async fn push_pull_comm_socket<T: TestCommTypes>() -> Result<(), ZmqError> {
     // which blocks for and returns one specific incoming client stream.
     // A single `accept()` call only establishes one connection handle.
     // Hence, `listener_type.zmq_accept()` needs to be done after each `zmq_connect`
-    let zmq_sock_server =
-        zmq_accept::<Push>(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
+    let zmq_sock_server_fut = zmq_accept::<Push>(
+        Arc::clone(&listener_type),
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        get_fake_identity()?,
+    );
+
+    let (zmq_sock_client1, zmq_sock_server) =
+        tokio::try_join!(zmq_sock_client1_fut, zmq_sock_server_fut)?;
+
+    let mut pull_sock1 = ZmqPullSocket::new(zmq_sock_client1);
+
     let client_id1 = push_sock.add_client(zmq_sock_server)?;
 
     // Client - 2
-    let zmq_sock_client2 = zmq_connect::<Pull>(&addr, None, ReconnectionPolicy::None).await?;
+    let zmq_sock_client2_fut = zmq_connect::<Pull>(
+        &addr,
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        FAKE_TLS_DOMAIN,
+        #[cfg(feature = "tls")]
+        INVALID_CERT_DANGER_ACCEPT,
+    );
+
+    let zmq_sock_server_fut = zmq_accept(
+        Arc::clone(&listener_type),
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        get_fake_identity()?,
+    );
+
+    let (zmq_sock_client2, zmq_sock_server) =
+        tokio::try_join!(zmq_sock_client2_fut, zmq_sock_server_fut)?;
+
     let mut pull_sock2 = ZmqPullSocket::new(zmq_sock_client2);
 
-    let zmq_sock_server =
-        zmq_accept(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
     let client_id2 = push_sock.add_client(zmq_sock_server)?;
 
     // Client - 3
-    let zmq_sock_client3 = zmq_connect::<Pull>(&addr, None, ReconnectionPolicy::None).await?;
+    let zmq_sock_client3_fut = zmq_connect::<Pull>(
+        &addr,
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        FAKE_TLS_DOMAIN,
+        #[cfg(feature = "tls")]
+        INVALID_CERT_DANGER_ACCEPT,
+    );
+
+    let zmq_sock_server_fut = zmq_accept(
+        Arc::clone(&listener_type),
+        None,
+        ReconnectionPolicy::None,
+        #[cfg(feature = "tls")]
+        get_fake_identity()?,
+    );
+
+    let (zmq_sock_client3, zmq_sock_server) =
+        tokio::try_join!(zmq_sock_client3_fut, zmq_sock_server_fut)?;
+
     let mut pull_sock3 = ZmqPullSocket::new(zmq_sock_client3);
 
-    let zmq_sock_server =
-        zmq_accept(Arc::clone(&listener_type), None, ReconnectionPolicy::None).await?;
     let _ = push_sock.add_client(zmq_sock_server);
 
     // Server send message
