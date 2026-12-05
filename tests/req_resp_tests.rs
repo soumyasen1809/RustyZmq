@@ -1,7 +1,7 @@
 mod common;
 
 #[cfg(feature = "tls")]
-use crate::common::test_tls::{FAKE_TLS_DOMAIN, get_fake_identity};
+use crate::common::test_tls::{FAKE_TLS_DOMAIN, INVALID_CERT_DANGER_ACCEPT, get_fake_identity};
 use crate::common::{
     diagnostics::init_logging,
     sock_types::{TestCommTypes, TestIpc, TestTcp},
@@ -35,6 +35,8 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
+        #[cfg(feature = "tls")]
+        INVALID_CERT_DANGER_ACCEPT,
     );
 
     let zmq_sock_server_fut = zmq_accept::<Req>(

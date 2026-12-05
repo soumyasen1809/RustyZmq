@@ -1,7 +1,7 @@
 mod common;
 
 #[cfg(feature = "tls")]
-use crate::common::test_tls::{FAKE_TLS_DOMAIN, get_fake_identity};
+use crate::common::test_tls::{FAKE_TLS_DOMAIN, INVALID_CERT_DANGER_ACCEPT, get_fake_identity};
 use crate::common::{
     diagnostics::init_logging,
     sock_types::{TestCommTypes, TestIpc, TestTcp},
@@ -41,6 +41,8 @@ async fn send_receive_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
+        #[cfg(feature = "tls")]
+        INVALID_CERT_DANGER_ACCEPT,
     );
 
     let zmq_sock_server_fut = zmq_accept::<PointSend>(
@@ -104,6 +106,8 @@ async fn send_receive_timeout_comm<T: TestCommTypes>() -> Result<(), ZmqError> {
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
+        #[cfg(feature = "tls")]
+        INVALID_CERT_DANGER_ACCEPT,
     );
 
     let zmq_sock_server_fut = zmq_accept::<PointSend>(
@@ -167,6 +171,8 @@ async fn send_receive_heartbeat_exponential_retry<T: TestCommTypes>() -> Result<
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
+        #[cfg(feature = "tls")]
+        INVALID_CERT_DANGER_ACCEPT,
     );
 
     let mut server_heartbeat_config = SocketHeartBeatConfig::new();
@@ -247,6 +253,8 @@ async fn send_receive_reconnection<T: TestCommTypes>() -> Result<(), ZmqError> {
         ReconnectionPolicy::Once,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
+        #[cfg(feature = "tls")]
+        INVALID_CERT_DANGER_ACCEPT,
     );
 
     let mut server_heartbeat_config = SocketHeartBeatConfig::new();
@@ -336,6 +344,8 @@ async fn send_receive_drop_client<T: TestCommTypes>() -> Result<(), ZmqError> {
         ReconnectionPolicy::None,
         #[cfg(feature = "tls")]
         FAKE_TLS_DOMAIN,
+        #[cfg(feature = "tls")]
+        INVALID_CERT_DANGER_ACCEPT,
     );
 
     let zmq_sock_server_fut = zmq_accept::<PointSend>(

@@ -20,6 +20,7 @@ pub async fn zmq_connect<Operation>(
     heartbeat_config: Option<SocketHeartBeatConfig>,
     reconnection_policy: ReconnectionPolicy,
     #[cfg(feature = "tls")] tls_domain: &str,
+    #[cfg(feature = "tls")] is_invalid_cert_danger_accepted: bool,
 ) -> Result<ZmqSocket<Operation>, ZmqError>
 where
     Operation: std::fmt::Debug + Send + Sync,
@@ -32,7 +33,7 @@ where
     let stream = {
         match stream {
             StreamType::TcpStream(tcp) => {
-                let tls_connector = get_tls_connector().await?;
+                let tls_connector = get_tls_connector(is_invalid_cert_danger_accepted).await?;
                 let connector = tls_connector
                     .connect(tls_domain, tcp)
                     .await
@@ -40,7 +41,7 @@ where
                 StreamType::TlsTcpStream(connector)
             }
             StreamType::UnixStream(unix) => {
-                let tls_connector = get_tls_connector().await?;
+                let tls_connector = get_tls_connector(is_invalid_cert_danger_accepted).await?;
                 let connector = tls_connector
                     .connect(tls_domain, unix)
                     .await
@@ -68,10 +69,12 @@ where
 }
 
 #[cfg(feature = "tls")]
-async fn get_tls_connector() -> Result<TlsConnector, ZmqError> {
+async fn get_tls_connector(
+    is_invalid_cert_danger_accepted: bool,
+) -> Result<TlsConnector, ZmqError> {
     Ok(TlsConnector::from(
         native_tls::TlsConnector::builder()
-            .danger_accept_invalid_certs(true)
+            .danger_accept_invalid_certs(is_invalid_cert_danger_accepted)
             .build()
             .map_err(|e| ZmqError::TlsError(e.to_string()))?,
     ))
@@ -89,23 +92,44 @@ mod tests {
         zmq_accept::zmq_accept,
         zmq_bind::{zmq_bind, zmq_unbind},
     };
+    #[cfg(feature = "tls")]
+    use rcgen::{Certificate, CertificateParams, KeyPair, PKCS_RSA_SHA256};
     use std::sync::Arc;
+    #[cfg(feature = "tls")]
+    use time::{Duration, OffsetDateTime};
 
     #[cfg(feature = "tls")]
     const FAKE_TLS_DOMAIN: &str = "localhost";
 
     #[cfg(feature = "tls")]
-    const TEST_IDENTITY: &[u8] = include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/tests/certs/test-identity.p12"
-    ));
-    #[cfg(feature = "tls")]
-    const TEST_PASS: &str = "test-password";
+    fn get_test_certificate() -> Result<(Certificate, KeyPair), ZmqError> {
+        let mut params = CertificateParams::new(vec![FAKE_TLS_DOMAIN.to_string()])
+            .map_err(|e| ZmqError::TlsError(e.to_string()))?;
+
+        let day = Duration::new(86400, 0);
+        params.not_before = OffsetDateTime::now_utc()
+            .checked_sub(day)
+            .ok_or(ZmqError::TlsError("Can not sub time".to_string()))?;
+        params.not_after = OffsetDateTime::now_utc()
+            .checked_add(day)
+            .ok_or(ZmqError::TlsError("Can not add time".to_string()))?;
+
+        let signing_key = KeyPair::generate_for(&PKCS_RSA_SHA256)
+            .map_err(|e| ZmqError::TlsError(e.to_string()))?;
+        let cert = params
+            .self_signed(&signing_key)
+            .map_err(|e| ZmqError::TlsError(e.to_string()))?;
+        Ok((cert, signing_key))
+    }
 
     #[cfg(feature = "tls")]
     pub(crate) fn get_fake_identity() -> Result<native_tls::Identity, ZmqError> {
-        native_tls::Identity::from_pkcs12(TEST_IDENTITY, TEST_PASS)
-            .map_err(|e| ZmqError::TlsError(e.to_string()))
+        let (cert, signing_key) = get_test_certificate()?;
+        native_tls::Identity::from_pkcs8(
+            cert.pem().as_bytes(),
+            signing_key.serialize_pem().as_bytes(),
+        )
+        .map_err(|e| ZmqError::TlsError(e.to_string()))
     }
 
     #[tokio::test]
@@ -119,6 +143,8 @@ mod tests {
             ReconnectionPolicy::None,
             #[cfg(feature = "tls")]
             FAKE_TLS_DOMAIN,
+            #[cfg(feature = "tls")]
+            true,
         );
 
         let server_sock_fut = zmq_accept::<Push>(
@@ -155,6 +181,8 @@ mod tests {
             ReconnectionPolicy::None,
             #[cfg(feature = "tls")]
             FAKE_TLS_DOMAIN,
+            #[cfg(feature = "tls")]
+            true,
         );
 
         let server_sock_fut = zmq_accept::<Push>(
@@ -188,6 +216,8 @@ mod tests {
             ReconnectionPolicy::None,
             #[cfg(feature = "tls")]
             FAKE_TLS_DOMAIN,
+            #[cfg(feature = "tls")]
+            true,
         );
 
         let server_sock_fut = zmq_accept::<Push>(
