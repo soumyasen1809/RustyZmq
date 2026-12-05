@@ -21,10 +21,16 @@ pub mod metrics_diagnostics {
 #[cfg(test)]
 pub(crate) mod test_utils {
     use crate::{socket_types::listener::ListenerType, zmq_bind::zmq_bind, zmq_error::ZmqError};
+    #[cfg(feature = "tls")]
+    use rcgen::{Certificate, CertificateParams, KeyPair, PKCS_RSA_SHA256};
     use std::sync::Arc;
     #[cfg(feature = "fake_comm")]
     use std::sync::atomic::{AtomicU32, Ordering};
     use tempfile::TempDir;
+    #[cfg(feature = "tls")]
+    use time::{Duration, OffsetDateTime};
+    #[cfg(feature = "tls")]
+    use tokio_native_tls::native_tls;
 
     const TCP_ADDR: &str = "tcp://127.0.0.1:0"; // Use port = 0 so that the OS chooses a free port
     const TEST_SOCK: &str = "_test.sock";
@@ -65,5 +71,39 @@ pub(crate) mod test_utils {
         let client_addr = fake_addr;
 
         Ok((listener, client_addr))
+    }
+
+    #[cfg(feature = "tls")]
+    pub(crate) const FAKE_TLS_DOMAIN: &str = "localhost";
+
+    #[cfg(feature = "tls")]
+    pub(crate) fn get_fake_identity() -> Result<native_tls::Identity, ZmqError> {
+        let (cert, signing_key) = get_test_certificate()?;
+        native_tls::Identity::from_pkcs8(
+            cert.pem().as_bytes(),
+            signing_key.serialize_pem().as_bytes(),
+        )
+        .map_err(|e| ZmqError::TlsError(e.to_string()))
+    }
+
+    #[cfg(feature = "tls")]
+    fn get_test_certificate() -> Result<(Certificate, KeyPair), ZmqError> {
+        let mut params = CertificateParams::new(vec![FAKE_TLS_DOMAIN.to_string()])
+            .map_err(|e| ZmqError::TlsError(e.to_string()))?;
+
+        let day = Duration::new(86400, 0);
+        params.not_before = OffsetDateTime::now_utc()
+            .checked_sub(day)
+            .ok_or(ZmqError::TlsError("Can not sub time".to_string()))?;
+        params.not_after = OffsetDateTime::now_utc()
+            .checked_add(day)
+            .ok_or(ZmqError::TlsError("Can not add time".to_string()))?;
+
+        let signing_key = KeyPair::generate_for(&PKCS_RSA_SHA256)
+            .map_err(|e| ZmqError::TlsError(e.to_string()))?;
+        let cert = params
+            .self_signed(&signing_key)
+            .map_err(|e| ZmqError::TlsError(e.to_string()))?;
+        Ok((cert, signing_key))
     }
 }
