@@ -127,6 +127,8 @@ impl<Operation: Send + Sync> ZmqSocket<Operation> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "tls")]
+    use crate::test_utils::{FAKE_TLS_DOMAIN, get_fake_identity};
     use crate::{
         diagnostics::logging,
         operations::{
@@ -146,13 +148,30 @@ mod tests {
         logging::init_logging();
 
         let (listener, addr) = get_tcp_listener_with_local_address().await?;
-        let client_sock =
-            zmq_connect::<PointReceive>(&addr, None, ReconnectionPolicy::None).await?;
+        let client_sock_fut = zmq_connect::<PointReceive>(
+            &addr,
+            None,
+            ReconnectionPolicy::None,
+            #[cfg(feature = "tls")]
+            FAKE_TLS_DOMAIN,
+            #[cfg(feature = "tls")]
+            true,
+        );
+
+        let server_sock_fut = zmq_accept::<PointSend>(
+            listener,
+            None,
+            ReconnectionPolicy::None,
+            #[cfg(feature = "tls")]
+            get_fake_identity()?,
+        );
+
+        let (client_sock, server_sock) = tokio::try_join!(client_sock_fut, server_sock_fut)?;
+
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(addr.contains(&client_sock.socket_addr().address()?));
         let mut point_client_sock = ZmqPointReceiverSocket::new(client_sock);
 
-        let server_sock = zmq_accept::<PointSend>(listener, None, ReconnectionPolicy::None).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
         let request = "Hola";
@@ -176,13 +195,30 @@ mod tests {
         let listener = zmq_bind(&temp_path).await?;
         tracing::debug!("Listener: {listener:#?}");
 
-        let client_sock =
-            zmq_connect::<PointReceive>(&temp_path, None, ReconnectionPolicy::None).await?;
+        let client_sock_fut = zmq_connect::<PointReceive>(
+            &temp_path,
+            None,
+            ReconnectionPolicy::None,
+            #[cfg(feature = "tls")]
+            FAKE_TLS_DOMAIN,
+            #[cfg(feature = "tls")]
+            true,
+        );
+
+        let server_sock_fut = zmq_accept::<PointSend>(
+            listener,
+            None,
+            ReconnectionPolicy::None,
+            #[cfg(feature = "tls")]
+            get_fake_identity()?,
+        );
+
+        let (client_sock, server_sock) = tokio::try_join!(client_sock_fut, server_sock_fut)?;
+
         tracing::debug!("Client Socket: {client_sock:#?}");
         assert!(temp_path.contains(&client_sock.socket_addr().address()?));
         let mut point_client_sock = ZmqPointReceiverSocket::new(client_sock);
 
-        let server_sock = zmq_accept::<PointSend>(listener, None, ReconnectionPolicy::None).await?;
         tracing::debug!("Server Socket: {server_sock:#?}");
         let mut point_server_sock = ZmqPointSenderSocket::new(server_sock);
         let request = "Hola";
