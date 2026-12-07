@@ -49,44 +49,6 @@ Direct communication between two connected peers.
 
 One endpoint sends messages while the other receives them.
 
-```rust
-use rusty_zmq::{
-    operations::point_send_receive::{
-        ZmqPointReceiverSocket,
-        ZmqPointSenderSocket,
-    },
-    operations::zmq_operations::{PointReceive, PointSend},
-    zmq_accept::zmq_accept,
-    zmq_bind::{zmq_bind, zmq_unbind},
-    zmq_connect::zmq_connect,
-    zmq_error::ZmqError,
-};
-
-#[tokio::main]
-async fn main() -> Result<(), ZmqError> {
-    let address = "tcp://127.0.0.1:5555";
-
-    let listener = zmq_bind(&address).await?;
-
-    let client = zmq_connect::<PointReceive>(&address, None, false).await?;
-    let mut receiver = ZmqPointReceiverSocket::new(client);
-
-    let server = zmq_accept::<PointSend>(listener.clone(), None, false).await?;
-    let mut sender = ZmqPointSenderSocket::new(server);
-
-    sender.zmq_send(b"Hello").await?;
-
-    let mut buffer = [0u8; 1024];
-    let received = receiver.zmq_receive(&mut buffer).await?;
-
-    println!("Received: {:?}", &buffer[..received]);
-
-    zmq_unbind(listener).await?;
-
-    Ok(())
-}
-```
-
 ### 2. PUSH/PULL
 
 PUSH distributes outgoing messages among connected PULL peers using round-robin scheduling.
@@ -126,53 +88,6 @@ Subscription and publication use the following topic framing:
 | Topic length | 4 bytes | Unsigned 32-bit big-endian integer. |
 | Topic | Variable | UTF-8 topic bytes. |
 | Payload | Variable | Application message bytes. |
-
-Example:
-
-```rust
-use rusty_zmq::{
-    operations::pub_sub::{
-        ZmqPublisherSocket,
-        ZmqSubscriberSocket,
-    },
-    operations::zmq_operations::{Pub, Sub},
-    zmq_accept::zmq_accept,
-    zmq_bind::{zmq_bind, zmq_unbind},
-    zmq_connect::zmq_connect,
-    zmq_error::ZmqError,
-};
-
-#[tokio::main]
-async fn main() -> Result<(), ZmqError> {
-    let address = "tcp://127.0.0.1:5555";
-
-    let listener = zmq_bind(&address).await?;
-    let mut publisher = ZmqPublisherSocket::new();
-
-    let client = zmq_connect::<Sub>(&address, None, false).await?;
-    let mut subscriber = ZmqSubscriberSocket::new(client);
-
-    subscriber.subscribe_topic("NEWS").await?;
-
-    let server = zmq_accept::<Pub>(listener.clone(), None, false).await?;
-    let subscriber_id = publisher.add_subscriber(server).await?;
-
-    publisher.zmq_publish("NEWS", b"Hello subscribers").await?;
-
-    let mut buffer = [0u8; 1024];
-
-    if let Some(message) = subscriber.zmq_subscribe(&mut buffer).await? {
-        println!("Received: {:?}", String::from_utf8_lossy(&message));
-    }
-
-    subscriber.unsubscribe_topic().await?;
-    publisher.remove_subscriber(subscriber_id).await?;
-
-    zmq_unbind(listener).await?;
-
-    Ok(())
-}
-```
 
 ### 4. REQ/REP
 
@@ -297,19 +212,6 @@ The timeout setters currently exist on the internal `ZmqSocket` implementation; 
 
 RustyZmq exposes a common `ZmqError` type for handling failures.
 
-Errors cover operations such as:
-
-- Binding and connecting.
-- Accepting connections.
-- Sending and receiving messages.
-- Socket and transport operations.
-- Address and integer conversions.
-- Messaging-pattern operations.
-- Timeouts and heartbeat failures.
-- Heartbeat retry exhaustion.
-- Asynchronous task failures.
-- Temporary directory operations used during testing.
-
 Public operations return `Result` rather than requiring callers to handle failures through panics.
 
 ## Installation
@@ -341,28 +243,12 @@ rusty_zmq = { git = "https://github.com/soumyasen1809/RustyZmq", tag = "v-1.0.0"
 tokio = { version = "1", features = ["full"] }
 ```
 
-RustyZmq uses Rust Edition 2024 and requires a compatible Rust toolchain (Rust 1.85 or newer).
-
-## Design Goals
-
-RustyZmq is intended to explore and provide a lightweight asynchronous messaging library with:
-
-- Explicit connection management.
-- Clear messaging-pattern semantics.
-- Type-level separation of socket operations.
-- Asynchronous TCP and IPC communication.
-- Controlled per-client buffering.
-- Heartbeat monitoring and optional reconnection.
-- A simple, independent message framing protocol.
-- Minimal unnecessary abstraction.
-
-The project takes inspiration from ZeroMQ's messaging concepts while making independent decisions about its API, transport, framing and internal architecture.
-
 ## Project Status
 
 RustyZmq is currently in its alpha stage.
 
-The core messaging patterns, asynchronous transports, heartbeat monitoring and basic reconnection mechanism are implemented. The public API and internal architecture may evolve as the project develops.
+The core messaging patterns, asynchronous transports, heartbeat monitoring and basic reconnection mechanism are implemented.
+The public API and internal architecture may evolve as the project develops.
 
 ## License
 
